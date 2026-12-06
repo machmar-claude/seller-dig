@@ -21,7 +21,7 @@ Type a seller name, or paste any of these Discogs links into the box:
 
 For everything except seller stock, the price is the **median asking price across the album's pressings**: the Discogs API gives each pressing's lowest price, not every listing, so it takes the median of the lowest prices of the 8 most-owned pressings that are for sale. With **Vinyl** ticked only vinyl pressings count. `-- EUR` means nobody is selling it. **Has vinyl** hides releases that never came out on vinyl.
 
-Everything runs in your browser. You need a free Discogs personal access token: press **Get token** on the page for a step-by-step guide with screenshots. The token, your filters, your kept list and where you left off (record and track) are stored only in your browser's local storage on this site; reopening the page picks up at the same record.
+Everything runs in your browser. You need a free Discogs personal access token: press **Get token** on the page for a step-by-step guide with screenshots. The token, your filters, your kept list and where you left off (record and track) are stored only in your browser's local storage on this site; reopening the page picks up at the same record. The loaded list is saved too, so reopening is instant; it then re-checks with Discogs in the background and removes records that have sold since (lists over 4000 records aren't saved and reload the normal way). **Dig** always starts a fresh list.
 
 ## Keys
 

@@ -372,7 +372,7 @@ async function pump(){
   }else if(resume||items.length-i<ahead())more();
 }
 function status(){
-  count();
+  count();saveListSoon();
   msg((resume?`Returning to record ${resume.i+1}… `:'')+`${page}/${pages} pages · ${total} ${src?.t==='seller'?'listing':'release'}${total===1?'':'s'}`
     +(slow()?` · ${items.length} of ${seen} match${page<pages||queue.length?', checking…':''}`:''));
 }
@@ -449,10 +449,10 @@ const url=l=>!l.src?(l.uri||'https://www.discogs.com/sell/item/'+l.id)
   :l.master&&!l.own?`https://www.discogs.com/sell/list?master_id=${l.master}${f.vinyl?'&format=Vinyl':''}`:`https://www.discogs.com/sell/release/${l.release.id}`;
 const relUrl=l=>l.release.id?`https://www.discogs.com/release/${l.release.id}`:`https://www.discogs.com/master/${l.master}`;
 const isKept=l=>kept.some(k=>k.id===l.id);
-function addRow(k){ // append only: re-rendering thousands of rows on every load is what makes lists stutter
-  const l=items[k],p=priceText(l);
-  $('list').insertAdjacentHTML('beforeend',`<div class="row" data-k="${k}" title="${esc(title(l))}"><span class="t nc">${isKept(l)?'* ':''}${esc(title(l))}</span><i class="lead"></i><span class="n${p?'':' dim'}">${esc(p||l.release.year||'')}</span></div>`);
-}
+const rowHTML=(l,k)=>{const p=priceText(l);return `<div class="row" data-k="${k}" title="${esc(title(l))}"><span class="t nc">${isKept(l)?'* ':''}${esc(title(l))}</span><i class="lead"></i><span class="n${p?'':' dim'}">${esc(p||l.release.year||'')}</span></div>`};
+// append only: re-rendering thousands of rows on every load is what makes lists stutter
+function addRow(k){$('list').insertAdjacentHTML('beforeend',rowHTML(items[k],k))}
+const renderList=()=>{$('list').innerHTML=items.map(rowHTML).join('');mark()};
 const count=()=>$('count').firstChild.textContent=`Records ${items.length}${page<pages||queue.length?'+':''} `;
 function mark(){
   $('list').querySelector('.on')?.classList.remove('on');
@@ -518,6 +518,7 @@ function coverFrom(d){
 function paintPrice(l){
   const t=priceText(l),k=items.indexOf(l),n=$('list').children[k]?.querySelector('.n');
   if(n){n.textContent=t;n.classList.remove('dim')}
+  saveListSoon();
   if(items[i]!==l)return;
   $('pr').textContent=t;
   const m=l.med,s=m.n===1?'':'s';
@@ -644,6 +645,52 @@ document.addEventListener('keydown',e=>{
 // if focus ever lands inside the YouTube frame, take it back so the keys keep working
 window.addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement?.tagName==='IFRAME'){document.activeElement.blur();window.focus()}},0));
 
+/* ---------- the loaded list, saved so reopening the page is instant ---------- */
+const slim=l=>({id:l.id,uri:l.uri,condition:l.condition,sleeve_condition:l.sleeve_condition,comments:l.comments,price:l.price&&{value:l.price.value,currency:l.price.currency},
+  master:l.master,own:l.own,note:l.note,src:l.src,med:l.med,
+  release:{id:l.release.id,description:l.release.description,artist:l.release.artist,title:l.release.title,format:l.release.format,thumbnail:l.release.thumbnail,year:l.release.year,catalog_number:l.release.catalog_number,genres:l.release.genres}});
+let listT;
+const saveListSoon=()=>{clearTimeout(listT);listT=setTimeout(saveList,1500)};
+function saveList(){
+  if(!src||!items.length)return;
+  try{
+    if(items.length+queue.length>4000)throw 0; // shortcut: very long lists aren't saved (browser storage is ~5 MB); they reload the normal way
+    localStorage.setItem('list',JSON.stringify({k:digKey(),at:Date.now(),page,pages,total,seen,items:items.map(slim),queue:queue.map(slim)}));
+  }catch{try{localStorage.removeItem('list')}catch{}}
+}
+addEventListener('pagehide',saveList);
+// rebuild the list from the saved copy and land on your record at once; then check with Discogs in the background
+function restore(sv){
+  items=sv.items;queue=sv.queue||[];page=sv.page;pages=sv.pages;total=sv.total;seen=sv.seen||0;
+  for(const l of [...items,...queue])seenIds.add(l.id);
+  renderList();
+  const r=resume,k=items.findIndex(l=>l.id===r.id);
+  show(k>=0?k:Math.min(r.i,items.length-1),false,k>=0?r.t:0);
+  status();msg(`Back where you left off · ${items.length} records · checking what has sold…`);
+  refresh(run);
+}
+// re-read the pages the saved list came from: drop what's gone (sold, delisted), update seller prices
+async function refresh(my){
+  const S=SRC[src.t],[so,o]=(f.sort||'').split(':'),now=new Map(),alive=()=>run===my;
+  try{
+    if(src.id==='@me'&&!src.user)src.user=(await api('/oauth/identity',2,alive)).username;
+    for(let p=1;p<=page;p++){
+      const d=await api(S.path(src,p,so?`&sort=${so}&sort_order=${o}`:''),2,alive);
+      for(const x of S.list(d)||[]){const l=S.map(x,src);if(l)now.set(l.id,l)}
+    }
+  }catch{if(alive())status();return} // offline or interrupted: keep the saved list as it is
+  if(!alive())return;
+  const cur=items[i];let gone=0;
+  const still=l=>{const n=now.get(l.id);if(!n){gone++;return l===cur}if(!l.src)l.price=n.price;return true}; // the record on screen stays even if sold
+  items=items.filter(still);queue=queue.filter(l=>now.has(l.id));i=items.indexOf(cur);
+  renderList();savePos();
+  const pos=document.querySelector('#meta .sub')?.firstChild;
+  if(cur&&pos)pos.textContent=`Record ${i+1} / ${items.length}${page<pages||queue.length?'+':''} · `;
+  if(cur&&!cur.src&&$('pr'))$('pr').textContent=priceText(cur);
+  if(cur&&!now.has(cur.id))$('kst').textContent='Sold or delisted since last time';
+  status();msg(gone?`${gone} record${gone===1?'':'s'} sold or delisted since last time, removed.`:'Up to date: nothing sold since last time.');
+}
+
 /* ---------- source, dig, filters, list clicks ---------- */
 // the controls follow the source: its own sort options; price range for seller stock, "has vinyl" for the rest
 function srcUI(){
@@ -671,6 +718,8 @@ function dig(from){
   run++;items=[];queue=[];seenIds.clear();i=-1;page=0;pages=1;total=0;seen=0;loading=pumping=false;vids=[];
   $('list').innerHTML='';$('vids').innerHTML='';$('meta').innerHTML='<p class="dim">Loading…</p>';stop();note('');count();
   resume=from?.k===digKey()?from:null;
+  const sv=resume&&load('list',null);
+  if(sv?.k===digKey()&&sv.items?.length)return restore(sv);
   if(resume)$('meta').innerHTML=`<p class="dim">Returning to record ${resume.i+1}, where you left off…</p>`;
   msg(`Loading ${LABEL[src.t].toLowerCase()} ${src.name}…`);more();
 }
