@@ -295,23 +295,24 @@ const lay=load('layout',{});for(const v of LAYOUT)if(lay[v])root.style.setProper
 
 const msg=(t,err)=>{$('msg').textContent=t;$('msg').className=err?'err':''};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-// at most ~54 requests a minute (Discogs allows 60); requests for the record on screen jump the queue
-let tokens=8,lastFill=Date.now(),draining=false;const waiting=[[],[]];
-const slot=hi=>new Promise(r=>{waiting[hi?0:1].push(r);drain()});
+// Discogs allows 60 requests in any 60 s, all at once if need be: send freely up to that, then wait for the oldest to age out.
+// Priority 0 = the record on screen, 1 = its price, 2 = background (pages, filter checks, prefetch).
+// A request for something you've already moved past is dropped before it is sent.
+const sent=[],waiting=[[],[],[]];let drainT=0;
+const slot=(prio,alive)=>new Promise((res,rej)=>{waiting[prio].push({res,rej,alive});drain()});
 function drain(){
-  if(draining)return;draining=true;
-  (function step(){
-    const now=Date.now();tokens=Math.min(8,tokens+(now-lastFill)/1100);lastFill=now;
-    while(tokens>=1&&(waiting[0].length||waiting[1].length)){tokens--;(waiting[0].shift()||waiting[1].shift())()}
-    if(waiting[0].length||waiting[1].length)setTimeout(step,200);else draining=false;
-  })();
+  clearTimeout(drainT);
+  const now=Date.now();while(sent.length&&now-sent[0]>61000)sent.shift();
+  for(const q of waiting)for(let k=q.length-1;k>=0;k--)if(q[k].alive&&!q[k].alive())q.splice(k,1)[0].rej(new Error('skipped'));
+  while(sent.length<58){const w=waiting[0].shift()||waiting[1].shift()||waiting[2].shift();if(!w)break;sent.push(now);w.res()}
+  if(waiting.some(q=>q.length))drainT=setTimeout(drain,Math.max(100,sent[0]+61000-now));
 }
-async function api(path,hi=false,tries=0){
-  await slot(hi);
+async function api(path,prio=2,alive=null,tries=0){
+  await slot(prio,alive);
   const t=$('tok').value.trim();
   // Discogs' reply to a bad token lacks the cross-site header, so the browser reports it only as a network failure
   const r=await fetch('https://api.discogs.com'+path,{headers:t?{Authorization:'Discogs token='+t}:{}}).catch(()=>{throw new Error('Discogs refused the request. Check the token, or your connection.')});
-  if(r.status===429&&tries<8){await wait(5000);return api(path,hi,tries+1)}
+  if(r.status===429&&tries<8){await wait(5000);return api(path,prio,alive,tries+1)}
   if(!r.ok)throw new Error((await r.json().catch(()=>({}))).message||'Discogs answered '+r.status);
   return r.json();
 }
@@ -337,6 +338,7 @@ async function more(){
   finally{if(my===run)loading=false}
   pump();
 }
+const check=async(l,alive)=>(!f.genre||(await genresOf(l,alive)).includes(f.genre))&&(!(l.src&&f.hasvinyl)||await everVinyl(l,alive));
 const slow=()=>f.genre||(src?.t!=='seller'&&f.hasvinyl);
 const ahead=()=>slow()?5:20;
 // Moves items from the loaded pages into the record list, checking genre / vinyl on the way. Keeps a few records ready ahead.
@@ -347,11 +349,11 @@ async function pump(){
     while(my===run&&queue.length&&(resume||items.length-i<ahead())){
       const l=queue[0];
       if(slow()){
-        let ok=true;
-        try{
-          if(f.genre)ok=(await genresOf(l)).includes(f.genre);
-          if(ok&&l.src&&f.hasvinyl)ok=await everVinyl(l);
-        }catch(e){if(my===run)msg(e.message,true);return}
+        // start the next records' checks too, in parallel: by the time the loop gets to them the answers are there
+        const alive=()=>run===my;
+        for(const q of queue.slice(0,8))if(!q.chk){q.chk=check(q,alive);q.chk.catch(()=>{})} // dropped checks aren't errors
+        let ok;
+        try{ok=await l.chk}catch(e){l.chk=null;if(my===run)msg(e.message,true);return}
         if(my!==run)return;
         seen++;
         if(!ok){queue.shift();status();continue}
@@ -375,26 +377,26 @@ function status(){
     +(slow()?` · ${items.length} of ${seen} match${page<pages||queue.length?', checking…':''}`:''));
 }
 // release details, shared by the filters and the player
-function details(id,hi=false){
-  return (cache[id]??={p:api('/releases/'+id,hi).then(d=>{G.set(id,d.genres||[]);return cache[id].v=d}).catch(e=>{delete cache[id];throw e})}).p;
+function details(id,prio=2,alive){
+  return (cache[id]??={p:api('/releases/'+id,prio,alive).then(d=>{G.set(id,d.genres||[]);return cache[id].v=d}).catch(e=>{delete cache[id];throw e})}).p;
 }
-const masterOf=(m,hi)=>mcache[m]??=api('/masters/'+m,hi).catch(e=>{delete mcache[m];throw e});
+const masterOf=(m,prio=2,alive)=>mcache[m]??=api('/masters/'+m,prio,alive).catch(e=>{delete mcache[m];throw e});
 // a bare album has no release id yet: its main release stands in for videos and cover
-async function relId(l,hi){if(!l.release.id)l.release.id=(await masterOf(l.master,hi)).main_release;return l.release.id}
-async function genresOf(l){
+async function relId(l,prio){if(!l.release.id)l.release.id=(await masterOf(l.master,prio)).main_release;return l.release.id}
+async function genresOf(l,alive){
   const r=l.release,k=r.id||'m'+l.master;
   if(r.genres)return r.genres;
   if(G.o[k])return G.o[k];
-  const g=(r.id?(await details(r.id)).genres:(await masterOf(l.master)).genres)||[];
+  const g=(r.id?(await details(r.id,2,alive)).genres:(await masterOf(l.master,2,alive)).genres)||[];
   G.set(k,g);return g;
 }
 // pressings of an album, most-owned first (most likely to be for sale); vinyl ones only if asked
-function versionsOf(m,vinyl,hi){
+function versionsOf(m,vinyl,prio=2,alive){
   const k=m+(vinyl?'v':'');
   return vercache[k]??=(async()=>{
     const out=[];
     for(let p=1;p<=3;p++){ // shortcut: reads the first 300 pressings, plenty for a price sample; huge albums may miss a rare vinyl pressing
-      const d=await api(`/masters/${m}/versions?per_page=100&page=${p}${vinyl?'&format=Vinyl':''}`,hi);
+      const d=await api(`/masters/${m}/versions?per_page=100&page=${p}${vinyl?'&format=Vinyl':''}`,prio,alive);
       out.push(...(d.versions||[]).filter(v=>!vinyl||(v.major_formats||[]).some(x=>/vinyl/i.test(x))||isVinyl(v.format)));
       if(p>=(d.pagination?.pages||1)||out.length>=40)break;
     }
@@ -402,35 +404,35 @@ function versionsOf(m,vinyl,hi){
   })().catch(e=>{delete vercache[k];throw e});
 }
 // did this release, or any pressing of its album, come out on vinyl?
-async function everVinyl(l){
+async function everVinyl(l,alive){
   if(isVinyl(l.release.format))return true;
   if(l.own)return false; // one specific pressing: its own format decides
   if(!l.master){
     const k='r'+l.release.id;if(V.o[k]!=null)return V.o[k];
-    const d=await details(l.release.id);
+    const d=await details(l.release.id,2,alive);
     if(!d.master_id){V.set(k,vinylRel(d));return V.o[k]}
     l.master=d.master_id;
   }
   const k='m'+l.master;if(V.o[k]!=null)return V.o[k];
-  V.set(k,(await versionsOf(l.master,true)).length>0);return V.o[k];
+  V.set(k,(await versionsOf(l.master,true,2,alive)).length>0);return V.o[k];
 }
 // the asking price across an album's pressings. The API gives each pressing's lowest price and copy count, not every listing,
 // so this is the median of the lowest prices of the (up to 8) most-owned pressings that are for sale.
 const SAMPLE=8;
 const median=a=>{if(!a.length)return null;const s=[...a].sort((x,y)=>x-y),h=s.length>>1;return s.length%2?s[h]:(s[h-1]+s[h])/2};
 console.assert(median([3,1,2])===2&&median([4,1,3,2])===2.5&&median([])===null,'median');
-const statsOf=id=>scache[id]??=api(`/marketplace/stats/${id}?curr_abbr=EUR`,true).catch(e=>{delete scache[id];throw e});
+const statsOf=(id,alive)=>scache[id]??=api(`/marketplace/stats/${id}?curr_abbr=EUR`,1,alive).catch(e=>{delete scache[id];throw e});
 async function priceOf(l,vinyl,alive){
   let ids=null;
-  if(!l.own&&!l.master){const d=await details(l.release.id,true);if(d.master_id)l.master=d.master_id;else ids=(!vinyl||vinylRel(d))?[d.id]:[]}
+  if(!l.own&&!l.master){const d=await details(l.release.id,1,alive);if(d.master_id)l.master=d.master_id;else ids=(!vinyl||vinylRel(d))?[d.id]:[]}
   if(l.own)ids=(!vinyl||isVinyl(l.release.format))?[l.release.id]:[];
   const k=(l.own||!l.master?'r'+l.release.id:'m'+l.master)+(vinyl?'v':'');
   const c=PR.o[k];if(c&&Date.now()-c.at<6*36e5)return c;
-  ids??=(await versionsOf(l.master,vinyl,true)).map(v=>v.id);
+  ids??=(await versionsOf(l.master,vinyl,1,alive)).map(v=>v.id);
   const vals=[];let copies=0,cur='EUR';
-  for(const id of ids.slice(0,SAMPLE)){
-    if(!alive())return null; // you moved on: stop spending requests
-    const s=await statsOf(id);
+  const all=await Promise.all(ids.slice(0,SAMPLE).map(id=>statsOf(id,alive))); // all pressings at once; dropped unsent if you move on
+  if(!alive())return null;
+  for(const s of all){
     if(s.num_for_sale>0&&s.lowest_price?.value!=null){vals.push(+s.lowest_price.value);copies+=s.num_for_sale;cur=s.lowest_price.currency||cur}
   }
   const r={v:median(vals),cur,n:vals.length,copies,of:ids.length,at:Date.now()};
@@ -528,7 +530,7 @@ function startPrice(l){
 }
 async function tracks(l,auto,track=0){
   try{
-    const d=await details(await relId(l,true),true);
+    const d=await details(await relId(l,0),0);
     if(items[i]!==l)return;
     const g=[...(d.genres||[]),...(d.styles||[])].join(' · '),r=l.release;
     $('genres').textContent=g&&(r.format||r.year||r.catalog_number)?' · '+g:g;
