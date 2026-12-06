@@ -94,12 +94,31 @@ h2{font:inherit;font-size:26px;line-height:1.05;margin:1px 0 3px}
 #kept .row{cursor:default}
 #kept button{min-height:20px;padding:0 5px;border:0}
 .empty{padding:4px 6px;color:var(--dim)}
+.pri{background:var(--amb);color:var(--ink);text-shadow:none;border-color:var(--amb)}
+#gettok{flex:none}
+.start{display:grid;gap:8px;justify-items:start}
+/* token guide */
+#guide{width:min(640px,94vw);max-height:92vh;overflow:auto;padding:0;background:var(--bg);color:var(--amb);border:1px solid var(--amb);box-shadow:0 0 30px rgba(255,140,30,.25);text-transform:none}
+#guide::backdrop{background:rgba(0,0,0,.7)}
+#guide .gh{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--faint);position:sticky;top:0;background:var(--bg);text-transform:uppercase}
+#guide .gb{padding:12px 16px 16px}
+#guide ol{margin:10px 0 0;padding-left:1.6em;display:grid;gap:16px}
+#guide li::marker{color:var(--amb);font-size:22px}
+#guide b{font-weight:normal;font-size:22px;color:var(--amb)}
+#guide p{margin:4px 0;color:#e8d4b8}
+#guide img{display:block;width:100%;height:auto;margin:8px 0;border:1px solid var(--dim);text-shadow:none}
+#guide a.pri{display:inline-block;padding:6px 14px;margin-top:6px;text-decoration:none;font-size:21px}
+#guide summary{cursor:pointer;color:var(--amb);margin-top:6px}
+#guide .warn{color:var(--hot)}
+.paste{display:flex;gap:8px;margin-top:6px}.paste input{flex:1}
+#gmsg{min-height:1.2em}#gmsg.err{color:var(--hot)}
 </style></head><body>
 <div id="left">
   <header id="top">
     <span>Seller dig</span>
     <input id="seller" placeholder="seller name or shop link" aria-label="Seller">
     <input id="tok" type="password" placeholder="discogs token" aria-label="Discogs personal access token">
+    <button id="gettok" class="pri" data-guide hidden>Get token</button>
     <button id="go">Dig ↵</button>
     <span id="msg"></span>
   </header>
@@ -134,6 +153,30 @@ h2{font:inherit;font-size:26px;line-height:1.05;margin:1px 0 3px}
   <div class="split" data-v="--kh" data-ax="y" data-end title="Drag to resize, double-click to reset"></div>
   <div id="keptbox"><h3 id="kh">Kept <span id="kn">0</span><button id="cpy" title="Copy the kept list as text">Copy</button><button id="csv" title="Download the kept list as a CSV file">CSV ↓</button></h3><div id="kept"></div></div>
 </aside>
+<dialog id="guide" aria-labelledby="gt">
+  <div class="gh"><span id="gt">Get a Discogs token · 1 minute</span><button id="gclose" aria-label="Close">✕</button></div>
+  <div class="gb">
+    <p>Seller dig reads a seller's records through Discogs, and Discogs wants a free personal token from your account for that.</p>
+    <ol>
+      <li><b>Open your Discogs developer settings.</b>
+        <p>Log in if Discogs asks you to.</p>
+        <a class="pri" href="https://www.discogs.com/settings/developers" target="_blank" rel="noopener">Open Discogs settings ↗</a></li>
+      <li><b>Click “Copy token”.</b>
+        <p>It's in the “Personal access token” box.</p>
+        <img src="guide/copy-token.png" width="580" height="195" alt="Discogs developer settings, Personal access token box, with the Copy token button highlighted">
+        <details><summary>No “Copy token” button? Make a token first</summary>
+          <p>Click “Generate new token”.</p>
+          <img src="guide/generate-1.png" width="580" height="175" alt="The Generate new token button highlighted">
+          <p>Tick “I have read and agree…”, the grey button turns blue, click “Generate new token”. Then click “Copy token”.</p>
+          <img src="guide/generate-2.png" width="495" height="180" alt="The confirmation box: the terms checkbox and the Generate new token button highlighted">
+          <p class="warn">Already have a token? Just copy it: making a new one stops the old one working.</p>
+        </details></li>
+      <li><b>Paste it here.</b>
+        <div class="paste"><input id="gtok" type="password" placeholder="paste your token" aria-label="Discogs token" autocomplete="off"><button id="gsave" class="pri">Save</button></div>
+        <p id="gmsg" class="dim">Saved only in this browser.</p></li>
+    </ol>
+  </div>
+</dialog>
 <script>
 {
 const $=id=>document.getElementById(id),root=document.documentElement;
@@ -381,9 +424,9 @@ const A={
   quality:()=>{hq=!hq;save('hq',hq);fit();$('qd').textContent=hq?'Full':'144p'},
 };
 for(let d=0;d<ROW.length;d++)A['j'+d]=()=>{if(live())yt.seekTo(yt.getDuration()*d/ROW.length,true)};
-const KEY={ArrowDown:'down',ArrowUp:'up',ArrowLeft:'ptrack',ArrowRight:'ntrack',j:'back5',l:'fwd5',k:'toggle',s:'keep',o:'open',m:'mute',q:'quality'};
+const KEY={ArrowDown:'down',ArrowUp:'up',ArrowLeft:'ptrack',ArrowRight:'ntrack',j:'back5',l:'fwd5',k:'toggle',' ':'toggle',s:'keep',o:'open',m:'mute',q:'quality'};
 const STRIP=[['↑','up','Prev','Previous record'],['↓','down','Next','Next record'],['←','ptrack','Track−','Previous track'],['→','ntrack','Track+','Next track'],
-  ['J','back5','−5s','Back 5 seconds'],['L','fwd5','+5s','Forward 5 seconds'],['K','toggle','Play','Play / pause'],
+  ['J','back5','−5s','Back 5 seconds'],['L','fwd5','+5s','Forward 5 seconds'],['K','toggle','Play','Play / pause (K or Space)'],
   ['S','keep','Keep','Keep this record'],['O','open','Open','Open the listing on Discogs'],['M','mute','Mute','Mute / unmute'],['Q','quality','<span id="qd"></span>','Video quality: 144p or full'],['','jump','Seek %','The 13 number-row keys, left to right, jump through the track: first key = start, each next key ≈ 8% further']];
 // 0–9 is a label only: the digits are keyboard-only (or click the numbered progress bar)
 $('keys').innerHTML='<h3>Keys</h3>'+STRIP.map(([c,a,w,t])=>`<div class="krow" title="${t}">${a==='jump'?`<span class="cap" data-f="jump">${c}</span>`:`<button class="cap" data-f="${a}" data-a="${a}" tabindex="-1">${c}</button>`}<span class="kd">${w}</span></div>`).join('');
@@ -404,6 +447,7 @@ document.addEventListener('keydown',e=>{
     return;
   }
   if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if($('guide').open)return;
   const r=ROW.indexOf(e.code),a=r>=0?'j'+r:KEY[e.key.length===1?e.key.toLowerCase():e.key];
   if(!a)return;
   e.preventDefault();act(a);
@@ -415,7 +459,7 @@ window.addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement?.ta
 $('go').onclick=()=>{
   seller=sellerName($('seller').value);
   if(!seller)return msg('Enter a seller name.',true);
-  if(!$('tok').value.trim())return msg('Paste a Discogs token: discogs.com → Settings → Developers.',true);
+  if(!$('tok').value.trim())return openGuide();
   f={sort:$('sort').value,genre:$('genre').value,min:$('min').value,max:$('max').value,vinyl:$('vinyl').checked};
   save('seller',$('seller').value);save('tok',$('tok').value.trim());save('prefs',f);
   run++;items=[];queue=[];i=-1;page=0;pages=1;seen=0;loading=pumping=false;vids=[];
@@ -442,7 +486,34 @@ for(const s of document.querySelectorAll('.split')){
 function saveLayout(){const o={};for(const v of LAYOUT){const x=root.style.getPropertyValue(v);if(x)o[v]=x}save('layout',o)}
 
 count();renderKept();
-msg($('tok').value?'Ready.':'Needs a Discogs token: discogs.com → Settings → Developers → Generate token.');
+/* ---------- token guide ---------- */
+const hasTok=()=>!!$('tok').value.trim();
+function tokUI(){
+  $('gettok').hidden=hasTok();
+  if(!items.length)$('meta').innerHTML=hasTok()?'<p class="dim">Enter a seller above and press Dig.</p>'
+    :'<div class="start"><p class="dim">Seller dig needs a free Discogs token first.</p><button class="pri" data-guide>Get a Discogs token · 1 minute</button></div>';
+}
+function openGuide(){$('gmsg').textContent='Saved only in this browser.';$('gmsg').className='dim';$('gtok').value='';$('guide').showModal()}
+document.addEventListener('click',e=>{if(e.target.closest('[data-guide]'))openGuide()});
+$('gclose').onclick=()=>$('guide').close();
+$('tok').addEventListener('input',tokUI);
+// check the token with Discogs before keeping it, so a bad paste is caught here and not on Dig
+async function saveTok(){
+  const t=$('gtok').value.trim();
+  if(!t){$('gmsg').textContent='Paste the token first.';$('gmsg').className='err';return}
+  $('gmsg').textContent='Checking with Discogs…';$('gmsg').className='dim';
+  const r=await fetch('https://api.discogs.com/oauth/identity',{headers:{Authorization:'Discogs token='+t}}).catch(()=>null);
+  if(!r?.ok){$('gmsg').textContent='Discogs didn’t accept that. Copy the token again and paste it here.';$('gmsg').className='err';return}
+  const me=await r.json().catch(()=>({}));
+  $('tok').value=t;save('tok',t);$('guide').close();tokUI();
+  if(sellerName($('seller').value))$('go').click();
+  else{msg(`Token works${me.username?' (logged in as '+me.username+')':''}. Now enter a seller.`);$('seller').focus()}
+}
+$('gsave').onclick=saveTok;
+$('gtok').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();saveTok()}});
+$('gtok').addEventListener('paste',()=>setTimeout(saveTok)); // pasting is enough, no extra click
+tokUI();
+msg(hasTok()?'Ready.':'No Discogs token yet: press Get token.');
 document.head.append(Object.assign(document.createElement('script'),{src:'https://www.youtube.com/iframe_api'}));
 }
 </script>
