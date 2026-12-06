@@ -4,7 +4,7 @@ Dig through one Discogs seller's records with the keyboard: filter their stock, 
 
 **Open it:** https://machmar-claude.github.io/seller-dig/
 
-Everything runs in your browser. You need a free Discogs personal access token: press **Get token** on the page for a step-by-step guide with screenshots. The token, your filters and your kept list are stored only in your browser's local storage on this site.
+Everything runs in your browser. You need a free Discogs personal access token: press **Get token** on the page for a step-by-step guide with screenshots. The token, your filters, your kept list and where you left off (record and track) are stored only in your browser's local storage on this site; reopening the page picks up at the same record.
 
 ## Keys
 
