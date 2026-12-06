@@ -1,8 +1,25 @@
 # Seller dig
 
-Dig through one Discogs seller's records with the keyboard: filter their stock, play each record's YouTube videos, keep the ones you want.
+Dig through Discogs records with the keyboard: load a list, play each record's YouTube videos, keep the ones you want.
 
 **Open it:** https://machmar-claude.github.io/seller-dig/
+
+## What you can dig
+
+Type a seller name, or paste any of these Discogs links into the box:
+
+| Link | Digs |
+|---|---|
+| `discogs.com/seller/NAME` | that seller's stock, with their prices and conditions |
+| `discogs.com/artist/…` | an artist's discography |
+| `discogs.com/label/…` | a label's catalogue |
+| `discogs.com/master/…` | every pressing of one album |
+| `discogs.com/wantlist?user=NAME`, `discogs.com/mywantlist` | a wantlist (public, or your own) |
+| `discogs.com/user/NAME/collection` | a collection (public, or your own) |
+| `discogs.com/lists/…` | a user list |
+| `discogs.com/search/?…` | the results of a Discogs search (style, genre, year, country, format…) |
+
+For everything except seller stock, the price is the **median asking price across the album's pressings**: the Discogs API gives each pressing's lowest price, not every listing, so it takes the median of the lowest prices of the 8 most-owned pressings that are for sale. With **Vinyl** ticked only vinyl pressings count. `-- EUR` means nobody is selling it. **Has vinyl** hides releases that never came out on vinyl.
 
 Everything runs in your browser. You need a free Discogs personal access token: press **Get token** on the page for a step-by-step guide with screenshots. The token, your filters, your kept list and where you left off (record and track) are stored only in your browser's local storage on this site; reopening the page picks up at the same record.
 
@@ -16,6 +33,6 @@ Everything runs in your browser. You need a free Discogs personal access token: 
 | K or Space | play / pause |
 | number row, left to right (13 keys) | jump from the start to ~92% of the track |
 | S | keep the record |
-| O | open the listing on Discogs |
+| O | open the listing, or where to buy it, on Discogs |
 | M | mute |
 | Q | 144p / full quality |

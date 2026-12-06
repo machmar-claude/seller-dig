@@ -86,6 +86,9 @@ h2{font:inherit;font-size:26px;line-height:1.05;margin:1px 0 3px}
 #min,#max{width:3.2em;flex:none;padding:1px 4px;appearance:textfield}
 #min::-webkit-inner-spin-button,#max::-webkit-inner-spin-button{-webkit-appearance:none}
 #filters label{flex:none;display:flex;gap:4px;align-items:center}
+#pricef{display:flex;gap:6px;align-items:center;flex:none}
+#filters [hidden]{display:none}
+#srcl{flex:none;font-size:15px}#srcl.err{color:var(--hot)}
 #count,#kh{padding:0 12px}
 #kh button{order:2;min-height:22px;padding:0 6px;font-size:16px}#kh::after{order:1}
 #list,#kept{padding:0 6px}
@@ -116,7 +119,7 @@ h2{font:inherit;font-size:26px;line-height:1.05;margin:1px 0 3px}
 <div id="left">
   <header id="top">
     <span>Seller dig</span>
-    <input id="seller" placeholder="seller name or shop link" aria-label="Seller">
+    <input id="seller" placeholder="seller, or any Discogs link" aria-label="Seller name or Discogs link (artist, label, album, list, wantlist, collection, search)" title="A seller name, or a Discogs link: seller, artist, label, album (master), list, wantlist, collection or search page"><span id="srcl" class="dim"></span>
     <input id="tok" type="password" placeholder="discogs token" aria-label="Discogs personal access token">
     <button id="gettok" class="pri" data-guide hidden>Get token</button>
     <button id="go">Dig ↵</button>
@@ -127,7 +130,7 @@ h2{font:inherit;font-size:26px;line-height:1.05;margin:1px 0 3px}
     <div class="split" data-v="--kw" data-ax="x" title="Drag to resize, double-click to reset"></div>
     <div id="stage">
       <section id="info">
-        <div id="meta"><p class="dim">Enter a seller above and press Dig.</p></div>
+        <div id="meta"></div>
         <div class="split" data-v="--tw" data-ax="x" data-end title="Drag to resize, double-click to reset"></div>
         <div id="tracks"><h3>Tracks <span class="dim">← / →</span></h3><div id="vids"></div></div>
       </section>
@@ -145,8 +148,9 @@ h2{font:inherit;font-size:26px;line-height:1.05;margin:1px 0 3px}
   <div id="filters">
     <select id="sort" aria-label="Sort"><option value="listed:desc">Newest</option><option value="price:asc">Cheapest</option><option value="price:desc">Priciest</option><option value="artist:asc">Artist A–Z</option><option value="label:asc">Label A–Z</option></select>
     <select id="genre" aria-label="Genre"><option value="">Any genre</option></select>
-    <input id="min" type="number" min="0" step="any" placeholder="min" aria-label="Minimum price"><span class="dim">–</span><input id="max" type="number" min="0" step="any" placeholder="max" aria-label="Maximum price">
+    <span id="pricef"><input id="min" type="number" min="0" step="any" placeholder="min" aria-label="Minimum price"><span class="dim">–</span><input id="max" type="number" min="0" step="any" placeholder="max" aria-label="Maximum price"></span>
     <label><input type="checkbox" id="vinyl" checked> Vinyl</label>
+    <label id="hvl" title="Hide releases that never came out on vinyl" hidden><input type="checkbox" id="hasvinyl"> Has vinyl</label>
   </div>
   <h3 id="count">Records <span class="dim">↑ / ↓</span></h3>
   <div id="list"></div>
@@ -156,7 +160,7 @@ h2{font:inherit;font-size:26px;line-height:1.05;margin:1px 0 3px}
 <dialog id="guide" aria-labelledby="gt">
   <div class="gh"><span id="gt">Get a Discogs token · 1 minute</span><button id="gclose" aria-label="Close">✕</button></div>
   <div class="gb">
-    <p>Seller dig reads a seller's records through Discogs, and Discogs wants a free personal token from your account for that.</p>
+    <p>Seller dig reads records through Discogs, and Discogs wants a free personal token from your account for that.</p>
     <ol>
       <li><b>Open your Discogs developer settings.</b>
         <p>Log in if Discogs asks you to.</p>
@@ -183,15 +187,76 @@ const $=id=>document.getElementById(id),root=document.documentElement;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
-// shortcut: vinyl is read from the listing's format text ("LP", "2xLP", '12"', '7"'...); oddly described listings may slip either way
+// shortcut: vinyl is read from the format text ("LP", "2xLP", '12"', '7"', "Vinyl"...); oddly described items may slip either way
 const isVinyl=f=>/LP\b|\d+"|Vinyl|Flexi|Lathe/i.test(f||'');
-const sellerName=s=>(s.match(/\/(?:seller|user)\/([^/?#]+)/)||[,s.trim()])[1];
+const vinylRel=d=>(d.formats||[]).some(x=>/vinyl|lathe|flexi/i.test(x.name||''));
 console.assert(isVinyl('2xLP, Album')&&isVinyl('12", 33 ⅓ RPM')&&isVinyl('7"')&&!isVinyl('CD, Album')&&!isVinyl('Cass, Album'),'isVinyl');
-console.assert(sellerName('https://www.discogs.com/seller/Foo_Bar/profile')==='Foo_Bar'&&sellerName(' foo ')==='foo','sellerName');
-// filters that the inventory listing itself can answer; genre needs the release details
+
+/* ---------- what to dig: a Discogs link, or a plain seller name ---------- */
+const LABEL={seller:'Seller',artist:'Artist',label:'Label',master:'Album',wants:'Wantlist',collection:'Collection',list:'List',search:'Search'};
+const slugName=s=>{try{return decodeURIComponent(s||'').replace(/[-_+]+/g,' ').trim()}catch{return ''}};
+const SEARCH_KEYS={q:'q',type:'type',genre:'genre',genre_exact:'genre',style:'style',style_exact:'style',format:'format',format_exact:'format',country:'country',country_exact:'country',year:'year',label:'label',label_exact:'label',artist:'artist',title:'title'};
+function parseSource(raw){
+  const s=(raw||'').trim();if(!s)return null;
+  let u=null;try{u=new URL(/^https?:\/\//i.test(s)?s:'https://'+s)}catch{}
+  if(u&&/(^|\.)discogs\.com$/i.test(u.hostname)){
+    const p=u.pathname.replace(/^\/[a-z]{2}(_[A-Za-z]{2})?(?=\/)/,''),q=u.searchParams;let m;
+    if(m=p.match(/^\/seller\/([^/]+)/))return{t:'seller',id:m[1],name:m[1]};
+    if(m=p.match(/^\/(artist|label|master)\/(\d+)(?:-([^/?#]*))?/))return{t:m[1],id:m[2],name:slugName(m[3])||LABEL[m[1]]+' '+m[2]};
+    if(m=p.match(/^\/lists\/(?:([^/]+)\/)?(\d+)/))return{t:'list',id:m[2],name:slugName(m[1])||'List '+m[2]};
+    if(m=p.match(/^\/users?\/([^/]+)\/collection/))return{t:'collection',id:m[1],name:m[1]+'’s collection'};
+    if(m=p.match(/^\/users?\/([^/]+)\/wantlist/))return{t:'wants',id:m[1],name:m[1]+'’s wantlist'};
+    if(/^\/wantlist/.test(p)&&q.get('user'))return{t:'wants',id:q.get('user'),name:q.get('user')+'’s wantlist'};
+    if(/^\/mywantlist/.test(p))return{t:'wants',id:'@me',name:'Your wantlist'};
+    if(/^\/search/.test(p)){
+      const o=new URLSearchParams();for(const[k,v]of q)if(SEARCH_KEYS[k]&&v)o.append(SEARCH_KEYS[k],v);
+      if(!['release','master'].includes(o.get('type')))o.set('type','release'); // the API search can't dig artists or labels
+      return{t:'search',id:o.toString(),name:[...o].filter(([k])=>k!=='type').map(([,v])=>v).join(' · ')||'Search'};
+    }
+    if(m=p.match(/^\/user\/([^/]+)\/?$/))return{t:'seller',id:m[1],name:m[1]};
+    return null; // a Discogs page Seller dig can't read
+  }
+  return /^[\w.\-]+$/.test(s)?{t:'seller',id:s,name:s}:null;
+}
+console.assert(parseSource('https://www.discogs.com/seller/Foo_Bar/profile').id==='Foo_Bar'&&parseSource(' foo ').t==='seller','seller');
+console.assert(parseSource('https://www.discogs.com/de/artist/45-Aphex-Twin').name==='Aphex Twin'&&parseSource('discogs.com/label/1818-Warp-Records').t==='label','artist/label');
+console.assert(parseSource('https://www.discogs.com/master/33193-Selected-Ambient-Works').id==='33193'&&parseSource('https://www.discogs.com/lists/Best-Jazz/12345').t==='list','master/list');
+console.assert(parseSource('https://www.discogs.com/wantlist?user=bob').id==='bob'&&parseSource('https://www.discogs.com/user/bob/collection').t==='collection'&&parseSource('https://www.discogs.com/mywantlist').id==='@me','wants/collection');
+console.assert(parseSource('https://www.discogs.com/search/?style_exact=Deep+House&year=1994&type=all').id==='style=Deep+House&year=1994&type=release','search');
+console.assert(parseSource('https://example.com/x')===null&&parseSource('https://www.discogs.com/release/1-x')===null,'unsupported');
+
+/* ---------- every source becomes the same item: a seller listing, or a release / album to price ---------- */
+const fmtOf=fs=>(fs||[]).map(x=>[(x.qty>1?x.qty+'×':'')+x.name,...(x.descriptions||[])].join(', ')).join(' + ');
+const who=as=>(as||[]).map(a=>(a.name||'').replace(/ \(\d+\)$/,'')).join(', ');
+// rel: release id (null until known for a bare album); master: album id; own: price this pressing alone
+const toItem=o=>({id:o.rel?'r'+o.rel:'m'+o.master,master:o.master||null,own:!!o.own,note:o.note||'',src:true,
+  release:{id:o.rel||null,description:o.title,format:o.fmt||'',thumbnail:o.thumb||'',year:o.year||'',catalog_number:o.catno||'',genres:o.genres}});
+const basic=b=>toItem({rel:b.id,master:b.master_id,title:`${who(b.artists)} – ${b.title}`,fmt:fmtOf(b.formats),year:b.year,thumb:b.thumb||b.cover_image,catno:b.labels?.[0]?.catno,genres:b.genres});
+const SRC={
+  seller:{path:(s,p,o)=>`/users/${encodeURIComponent(s.id)}/inventory?per_page=100&page=${p}${o}`,list:d=>d.listings,map:l=>l.release?l:null,
+    sorts:[['listed:desc','Newest'],['price:asc','Cheapest'],['price:desc','Priciest'],['artist:asc','Artist A–Z'],['label:asc','Label A–Z']]},
+  artist:{path:(s,p,o)=>`/artists/${s.id}/releases?per_page=100&page=${p}${o}`,list:d=>d.releases,
+    map:r=>toItem({rel:r.type==='master'?r.main_release:r.id,master:r.type==='master'?r.id:null,title:`${r.artist||''} – ${r.title}`,fmt:r.format,year:r.year,thumb:r.thumb}),
+    sorts:[['year:desc','Newest'],['year:asc','Oldest'],['title:asc','Title A–Z']]},
+  label:{path:(s,p)=>`/labels/${s.id}/releases?per_page=100&page=${p}`,list:d=>d.releases,
+    map:r=>toItem({rel:r.id,title:`${r.artist||''} – ${r.title}`,fmt:r.format,year:r.year,thumb:r.thumb,catno:r.catno})},
+  master:{path:(s,p,o)=>`/masters/${s.id}/versions?per_page=100&page=${p}${o}`,list:d=>d.versions,
+    map:(v,s)=>toItem({rel:v.id,master:+s.id,own:true,title:v.title,fmt:v.format||(v.major_formats||[]).join(', '),year:v.released,thumb:v.thumb,catno:[v.label,v.catno,v.country].filter(Boolean).join(' · ')}),
+    sorts:[['released:asc','Oldest'],['released:desc','Newest'],['country:asc','Country'],['label:asc','Label A–Z']]},
+  wants:{path:(s,p,o)=>`/users/${encodeURIComponent(s.user||s.id)}/wants?per_page=100&page=${p}${o}`,list:d=>d.wants,map:w=>basic(w.basic_information||{}),
+    sorts:[['added:desc','Recently wanted'],['year:desc','Newest'],['artist:asc','Artist A–Z']]},
+  collection:{path:(s,p,o)=>`/users/${encodeURIComponent(s.user||s.id)}/collection/folders/0/releases?per_page=100&page=${p}${o}`,list:d=>d.releases,map:c=>basic(c.basic_information||{}),
+    sorts:[['added:desc','Recently added'],['year:desc','Newest'],['artist:asc','Artist A–Z']]},
+  list:{path:(s,p)=>`/lists/${s.id}?per_page=100&page=${p}`,list:d=>(d.items||[]).filter(x=>x.type==='release'||x.type==='master'),
+    map:x=>toItem({rel:x.type==='release'?x.id:null,master:x.type==='master'?x.id:null,title:x.display_title,thumb:x.image_url,note:x.comment})},
+  search:{path:(s,p)=>`/database/search?${s.id}&per_page=100&page=${p}`,list:d=>d.results,
+    map:r=>toItem({rel:r.type==='master'?null:r.id,master:r.type==='master'?r.id:(r.master_id||null),title:r.title,fmt:(r.format||[]).join(', '),year:r.year,thumb:r.thumb,catno:r.catno,genres:r.genre})},
+};
+// filters that a seller listing itself can answer; genre and "has vinyl" need more lookups
 const passes=(l,f)=>!!l.release&&(!f.vinyl||isVinyl(l.release.format))&&(f.min===''||+l.price?.value>=+f.min)&&(f.max===''||+l.price?.value<=+f.max);
 const L=(fmt,v)=>({release:{format:fmt},price:{value:v}});
 console.assert(passes(L('LP',10),{vinyl:true,min:'',max:''})&&!passes(L('CD',10),{vinyl:true,min:'',max:''})&&passes(L('CD',10),{vinyl:false,min:'10',max:'10'})&&!passes(L('LP',9.99),{vinyl:true,min:'10',max:''})&&!passes(L('LP',21),{vinyl:true,min:'',max:'20'}),'passes');
+console.assert(basic({id:5,master_id:9,title:'T',artists:[{name:'A (2)'}],formats:[{name:'Vinyl',qty:'2',descriptions:['LP']}]}).release.description==='A – T'&&basic({id:5,formats:[{name:'Vinyl',qty:'2',descriptions:['LP']}]}).release.format==='2×Vinyl, LP','basic');
 
 const GENRES=['Blues','Brass & Military',"Children's",'Classical','Electronic','Folk, World, & Country','Funk / Soul','Hip Hop','Jazz','Latin','Non-Music','Pop','Reggae','Rock','Stage & Screen'];
 $('genre').innerHTML+=GENRES.map(g=>`<option>${esc(g)}</option>`).join('');
@@ -208,63 +273,88 @@ const rowLabels=chars=>{
 rowLabels(rowChars);
 // show the characters printed on this keyboard (Chrome/Edge can tell; others keep the US labels)
 navigator.keyboard?.getLayoutMap?.().then(m=>{const c=ROW.map(k=>m.get(k));if(c.every(Boolean))rowLabels(c)}).catch(()=>{});
-let items=[],queue=[],i=-1,page=0,pages=1,total=0,seen=0,loading=false,pumping=false,seller='',run=0,f={},kept=load('kept',[]);
-const cache={};
-// genres of releases already checked, kept between visits so a genre filter (and resuming in one) doesn't re-ask Discogs
-const gcache=load('genres',{});let gsave;
-function rememberGenres(id,g){
-  gcache[id]=g;clearTimeout(gsave);
-  gsave=setTimeout(()=>{const ks=Object.keys(gcache);for(const k of ks.slice(0,Math.max(0,ks.length-20000)))delete gcache[k];save('genres',gcache)},2000);
+let items=[],queue=[],i=-1,page=0,pages=1,total=0,seen=0,loading=false,pumping=false,src=null,run=0,f={},kept=load('kept',[]);
+const seenIds=new Set(),cache={},mcache={},vercache={},scache={};
+// answers worth keeping between visits: genres, "came out on vinyl", prices (6 h)
+function keeper(key,max){
+  const o=load(key,{});let t;
+  return{o,set(k,v){o[k]=v;clearTimeout(t);t=setTimeout(()=>{const ks=Object.keys(o);for(const x of ks.slice(0,Math.max(0,ks.length-max)))delete o[x];save(key,o)},2000)}};
 }
-// where you were: the record (by listing id) and track, for the same seller, sort and filters
+const G=keeper('genres',20000),V=keeper('vinylOf',20000),PR=keeper('prices',5000);
+// where you were: the record (by id) and track, for the same source, sort and filters
 let resume=null;
-const digKey=()=>JSON.stringify([seller,f.sort,f.genre,f.min,f.max,f.vinyl]);
+const digKey=()=>JSON.stringify([src?.t,src?.id,f.sort,f.genre,f.min,f.max,f.vinyl,f.hasvinyl]);
 const savePos=()=>{if(items[i])save('pos',{k:digKey(),id:items[i].id,i,t:Math.max(cur,0)})};
 $('seller').value=load('seller','');$('tok').value=load('tok','');
 // remembered as you type, not only when you press Dig
-$('seller').addEventListener('input',()=>save('seller',$('seller').value));$('tok').addEventListener('input',()=>save('tok',$('tok').value.trim()));
-const prefs=load('prefs',{});for(const k of ['sort','genre','min','max'])if(prefs[k]!=null)$(k).value=prefs[k];if(prefs.vinyl!=null)$('vinyl').checked=prefs.vinyl;
+$('seller').addEventListener('input',()=>{save('seller',$('seller').value);srcUI()});$('tok').addEventListener('input',()=>save('tok',$('tok').value.trim()));
+const prefs=load('prefs',{});for(const k of ['genre','min','max'])if(prefs[k]!=null)$(k).value=prefs[k];
+if(prefs.vinyl!=null)$('vinyl').checked=prefs.vinyl;if(prefs.hasvinyl!=null)$('hasvinyl').checked=prefs.hasvinyl;
 const LAYOUT=['--lw','--kw','--ih','--tw','--kh'];
 const lay=load('layout',{});for(const v of LAYOUT)if(lay[v])root.style.setProperty(v,lay[v]);
 
 const msg=(t,err)=>{$('msg').textContent=t;$('msg').className=err?'err':''};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-async function api(path,tries=0){
+// at most ~54 requests a minute (Discogs allows 60); requests for the record on screen jump the queue
+let tokens=8,lastFill=Date.now(),draining=false;const waiting=[[],[]];
+const slot=hi=>new Promise(r=>{waiting[hi?0:1].push(r);drain()});
+function drain(){
+  if(draining)return;draining=true;
+  (function step(){
+    const now=Date.now();tokens=Math.min(8,tokens+(now-lastFill)/1100);lastFill=now;
+    while(tokens>=1&&(waiting[0].length||waiting[1].length)){tokens--;(waiting[0].shift()||waiting[1].shift())()}
+    if(waiting[0].length||waiting[1].length)setTimeout(step,200);else draining=false;
+  })();
+}
+async function api(path,hi=false,tries=0){
+  await slot(hi);
   const t=$('tok').value.trim();
   // Discogs' reply to a bad token lacks the cross-site header, so the browser reports it only as a network failure
   const r=await fetch('https://api.discogs.com'+path,{headers:t?{Authorization:'Discogs token='+t}:{}}).catch(()=>{throw new Error('Discogs refused the request. Check the token, or your connection.')});
-  if(r.status===429&&tries<8){await wait(5000);return api(path,tries+1)} // Discogs allows 60 requests a minute
+  if(r.status===429&&tries<8){await wait(5000);return api(path,hi,tries+1)}
   if(!r.ok)throw new Error((await r.json().catch(()=>({}))).message||'Discogs answered '+r.status);
   return r.json();
 }
 
-/* ---------- loading the seller ---------- */
+/* ---------- loading ---------- */
 async function more(){
   if(loading||page>=pages)return;
-  loading=true;const my=run;const [sort,order]=f.sort.split(':');
+  loading=true;const my=run,S=SRC[src.t],[so,o]=(f.sort||'').split(':');
   try{
-    const d=await api(`/users/${encodeURIComponent(seller)}/inventory?per_page=100&page=${page+1}&sort=${sort}&sort_order=${order}`);
+    if(src.id==='@me'&&!src.user)src.user=(await api('/oauth/identity')).username;
+    const d=await api(S.path(src,page+1,so?`&sort=${so}&sort_order=${o}`:''));
     if(my!==run)return;
-    page=d.pagination?.page??page+1;pages=d.pagination?.pages??page;total=d.pagination?.items??total;
-    queue.push(...(d.listings||[]).filter(l=>passes(l,f)));
+    const got=S.list(d)||[];
+    page=d.pagination?.page??page+1;pages=d.pagination?.pages??page;total=d.pagination?.items??(total+got.length);
+    for(const x of got){
+      const l=S.map(x,src);
+      if(!l||seenIds.has(l.id))continue;
+      seenIds.add(l.id);
+      if(src.t!=='seller'||passes(l,f))queue.push(l);
+    }
     status();
   }catch(e){if(my===run)msg(e.message,true);return}
   finally{if(my===run)loading=false}
   pump();
 }
-// Moves listings from the loaded pages into the record list, checking genre on the way. Keeps a few records ready ahead.
+const slow=()=>f.genre||(src?.t!=='seller'&&f.hasvinyl);
+const ahead=()=>slow()?5:20;
+// Moves items from the loaded pages into the record list, checking genre / vinyl on the way. Keeps a few records ready ahead.
 async function pump(){
   if(pumping)return;
   pumping=true;const my=run;
   try{
-    while(my===run&&queue.length&&(resume||items.length-i<(f.genre?5:20))){
+    while(my===run&&queue.length&&(resume||items.length-i<ahead())){
       const l=queue[0];
-      if(f.genre){
-        let g=l.release.genres??gcache[l.release.id]; // listing genres in case Discogs ever adds them, else remembered ones
-        if(!g){try{g=(await details(l.release.id)).genres||[]}catch(e){if(my===run)msg(e.message,true);return}}
+      if(slow()){
+        let ok=true;
+        try{
+          if(f.genre)ok=(await genresOf(l)).includes(f.genre);
+          if(ok&&l.src&&f.hasvinyl)ok=await everVinyl(l);
+        }catch(e){if(my===run)msg(e.message,true);return}
         if(my!==run)return;
         seen++;
-        if(!g.includes(f.genre)){queue.shift();status();continue}
+        if(!ok){queue.shift();status();continue}
       }
       queue.shift();
       items.push(l);addRow(items.length-1);status();
@@ -273,30 +363,93 @@ async function pump(){
     }
   }finally{if(my===run)pumping=false}
   if(my!==run||queue.length)return;
-  if(page>=pages&&!loading){ // the whole stock is loaded
-    if(resume){const r=resume;resume=null;if(items.length)show(Math.min(r.i,items.length-1))} // that listing is gone (sold?): land near where it was
-    if(!items.length)$('meta').innerHTML='<p class="dim">Nothing in this seller’s stock matches these filters.</p>';
+  if(page>=pages&&!loading){ // everything is loaded
+    if(resume){const r=resume;resume=null;if(items.length)show(Math.min(r.i,items.length-1))} // that record is gone (sold?): land near where it was
+    if(!items.length)$('meta').innerHTML='<p class="dim">Nothing here matches these filters.</p>';
     status();
-  }else if(resume||items.length-i<(f.genre?5:20))more();
+  }else if(resume||items.length-i<ahead())more();
 }
 function status(){
   count();
-  msg((resume?`Returning to record ${resume.i+1}… `:'')+`${page}/${pages} pages · ${total} listings`+(f.genre?` · ${f.genre}: ${items.length} of ${seen} checked${page<pages||queue.length?', checking…':''}`:''));
+  msg((resume?`Returning to record ${resume.i+1}… `:'')+`${page}/${pages} pages · ${total} ${src?.t==='seller'?'listing':'release'}${total===1?'':'s'}`
+    +(slow()?` · ${items.length} of ${seen} match${page<pages||queue.length?', checking…':''}`:''));
 }
-// release details, shared by the genre check and the player
-function details(id){
-  return (cache[id]??={p:api('/releases/'+id).then(d=>{rememberGenres(id,d.genres||[]);return cache[id].v=d}).catch(e=>{delete cache[id];throw e})}).p;
+// release details, shared by the filters and the player
+function details(id,hi=false){
+  return (cache[id]??={p:api('/releases/'+id,hi).then(d=>{G.set(id,d.genres||[]);return cache[id].v=d}).catch(e=>{delete cache[id];throw e})}).p;
+}
+const masterOf=(m,hi)=>mcache[m]??=api('/masters/'+m,hi).catch(e=>{delete mcache[m];throw e});
+// a bare album has no release id yet: its main release stands in for videos and cover
+async function relId(l,hi){if(!l.release.id)l.release.id=(await masterOf(l.master,hi)).main_release;return l.release.id}
+async function genresOf(l){
+  const r=l.release,k=r.id||'m'+l.master;
+  if(r.genres)return r.genres;
+  if(G.o[k])return G.o[k];
+  const g=(r.id?(await details(r.id)).genres:(await masterOf(l.master)).genres)||[];
+  G.set(k,g);return g;
+}
+// pressings of an album, most-owned first (most likely to be for sale); vinyl ones only if asked
+function versionsOf(m,vinyl,hi){
+  const k=m+(vinyl?'v':'');
+  return vercache[k]??=(async()=>{
+    const out=[];
+    for(let p=1;p<=3;p++){ // shortcut: reads the first 300 pressings, plenty for a price sample; huge albums may miss a rare vinyl pressing
+      const d=await api(`/masters/${m}/versions?per_page=100&page=${p}${vinyl?'&format=Vinyl':''}`,hi);
+      out.push(...(d.versions||[]).filter(v=>!vinyl||(v.major_formats||[]).some(x=>/vinyl/i.test(x))||isVinyl(v.format)));
+      if(p>=(d.pagination?.pages||1)||out.length>=40)break;
+    }
+    return out.sort((a,b)=>(b.stats?.community?.in_collection||0)-(a.stats?.community?.in_collection||0));
+  })().catch(e=>{delete vercache[k];throw e});
+}
+// did this release, or any pressing of its album, come out on vinyl?
+async function everVinyl(l){
+  if(isVinyl(l.release.format))return true;
+  if(l.own)return false; // one specific pressing: its own format decides
+  if(!l.master){
+    const k='r'+l.release.id;if(V.o[k]!=null)return V.o[k];
+    const d=await details(l.release.id);
+    if(!d.master_id){V.set(k,vinylRel(d));return V.o[k]}
+    l.master=d.master_id;
+  }
+  const k='m'+l.master;if(V.o[k]!=null)return V.o[k];
+  V.set(k,(await versionsOf(l.master,true)).length>0);return V.o[k];
+}
+// the asking price across an album's pressings. The API gives each pressing's lowest price and copy count, not every listing,
+// so this is the median of the lowest prices of the (up to 8) most-owned pressings that are for sale.
+const SAMPLE=8;
+const median=a=>{if(!a.length)return null;const s=[...a].sort((x,y)=>x-y),h=s.length>>1;return s.length%2?s[h]:(s[h-1]+s[h])/2};
+console.assert(median([3,1,2])===2&&median([4,1,3,2])===2.5&&median([])===null,'median');
+const statsOf=id=>scache[id]??=api(`/marketplace/stats/${id}?curr_abbr=EUR`,true).catch(e=>{delete scache[id];throw e});
+async function priceOf(l,vinyl,alive){
+  let ids=null;
+  if(!l.own&&!l.master){const d=await details(l.release.id,true);if(d.master_id)l.master=d.master_id;else ids=(!vinyl||vinylRel(d))?[d.id]:[]}
+  if(l.own)ids=(!vinyl||isVinyl(l.release.format))?[l.release.id]:[];
+  const k=(l.own||!l.master?'r'+l.release.id:'m'+l.master)+(vinyl?'v':'');
+  const c=PR.o[k];if(c&&Date.now()-c.at<6*36e5)return c;
+  ids??=(await versionsOf(l.master,vinyl,true)).map(v=>v.id);
+  const vals=[];let copies=0,cur='EUR';
+  for(const id of ids.slice(0,SAMPLE)){
+    if(!alive())return null; // you moved on: stop spending requests
+    const s=await statsOf(id);
+    if(s.num_for_sale>0&&s.lowest_price?.value!=null){vals.push(+s.lowest_price.value);copies+=s.num_for_sale;cur=s.lowest_price.currency||cur}
+  }
+  const r={v:median(vals),cur,n:vals.length,copies,of:ids.length,at:Date.now()};
+  PR.set(k,r);return r;
 }
 const videosOf=d=>(d.videos||[]).map(v=>{try{return{id:new URL(v.uri).searchParams.get('v'),t:v.title}}catch{return{}}}).filter(v=>v.id);
 
 /* ---------- lists ---------- */
 const price=p=>p&&p.value!=null?`${(+p.value).toFixed(2)} ${p.currency||''}`:'';
+// seller: the listing's price; other sources: the median once known ("--" when nobody sells it)
+const priceText=l=>!l.src?price(l.price):!l.med?'':l.med.v==null?`-- ${l.med.cur}`:`${l.med.v.toFixed(2)} ${l.med.cur}`;
 const title=l=>l.release.description||[l.release.artist,l.release.title].filter(Boolean).join(' – ');
-const url=l=>l.uri||'https://www.discogs.com/sell/item/'+l.id;
+const url=l=>!l.src?(l.uri||'https://www.discogs.com/sell/item/'+l.id)
+  :l.master&&!l.own?`https://www.discogs.com/sell/list?master_id=${l.master}${f.vinyl?'&format=Vinyl':''}`:`https://www.discogs.com/sell/release/${l.release.id}`;
+const relUrl=l=>l.release.id?`https://www.discogs.com/release/${l.release.id}`:`https://www.discogs.com/master/${l.master}`;
 const isKept=l=>kept.some(k=>k.id===l.id);
 function addRow(k){ // append only: re-rendering thousands of rows on every load is what makes lists stutter
-  const l=items[k];
-  $('list').insertAdjacentHTML('beforeend',`<div class="row" data-k="${k}" title="${esc(title(l))}"><span class="t nc">${isKept(l)?'* ':''}${esc(title(l))}</span><i class="lead"></i><span class="n">${esc(price(l.price))}</span></div>`);
+  const l=items[k],p=priceText(l);
+  $('list').insertAdjacentHTML('beforeend',`<div class="row" data-k="${k}" title="${esc(title(l))}"><span class="t nc">${isKept(l)?'* ':''}${esc(title(l))}</span><i class="lead"></i><span class="n${p?'':' dim'}">${esc(p||l.release.year||'')}</span></div>`);
 }
 const count=()=>$('count').firstChild.textContent=`Records ${items.length}${page<pages||queue.length?'+':''} `;
 function mark(){
@@ -305,7 +458,7 @@ function mark(){
 }
 // export: CSV for spreadsheets, plain text for pasting into a message
 const cell=v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'}; // leading ' stops spreadsheets running a title as a formula
-const toCSV=ks=>'﻿'+[['Record','Price','Condition (media / sleeve)','Seller','Kept on','Listing'],...ks.map(k=>[k.d,k.p,k.c,k.s,k.at,k.uri])].map(r=>r.map(cell).join(',')).join('\r\n');
+const toCSV=ks=>'﻿'+[['Record','Price','Condition (media / sleeve)','Source','Kept on','Link'],...ks.map(k=>[k.d,k.p,k.c,k.s,k.at,k.uri])].map(r=>r.map(cell).join(',')).join('\r\n');
 console.assert(toCSV([{d:'=A "B"',p:'5.00 EUR',uri:'u'}]).split('\r\n')[1]===`"'=A ""B""","5.00 EUR","","","","u"`,'toCSV');
 $('csv').onclick=()=>{
   if(!kept.length)return msg('Nothing kept yet.',true);
@@ -325,7 +478,7 @@ function renderKept(){
 }
 function keep(){
   const l=items[i];if(!l)return;
-  kept=isKept(l)?kept.filter(k=>k.id!==l.id):[...kept,{id:l.id,uri:url(l),d:title(l),p:price(l.price),c:`${l.condition||''} / ${l.sleeve_condition||''}`,s:seller,at:new Date().toLocaleString()}];
+  kept=isKept(l)?kept.filter(k=>k.id!==l.id):[...kept,{id:l.id,uri:url(l),d:title(l),p:priceText(l),c:l.src?'':`${l.condition||''} / ${l.sleeve_condition||''}`,s:`${LABEL[src.t]}: ${src.name}`,at:new Date().toLocaleString()}];
   save('kept',kept);renderKept();
   const t=$('list').children[i]?.querySelector('.t');if(t)t.textContent=(isKept(l)?'* ':'')+title(l);
   $('kst').textContent=isKept(l)?'★ Kept':'☆ Not kept';
@@ -338,15 +491,16 @@ function show(n,auto=false,track=0){
   resume=null; // landed (or you moved yourself): stop hunting for the saved record
   i=Math.max(0,Math.min(n,items.length-1));
   cur=-1;savePos();
-  const l=items[i],r=l.release;
+  const l=items[i],r=l.release,words=l.src?l.note:l.comments;
   $('meta').innerHTML=`<img id="art" alt=""${r.thumbnail?` src="${esc(r.thumbnail)}"`:''}><div>
     <div class="dim sub">Record ${i+1} / ${items.length}${page<pages||queue.length?'+':''} · <span id="kst">${isKept(l)?'★ Kept':'☆ Not kept'}</span></div>
     <h2 class="nc">${esc(title(l))}</h2>
-    <div class="sub">${esc(r.format)}${r.year?' · '+esc(r.year):''}${r.catalog_number?' · '+esc(r.catalog_number):''}<span class="dim" id="genres"></span></div>
-    <div class="sub">Media ${esc(l.condition)} · Sleeve ${esc(l.sleeve_condition||'n/a')}</div>
-    ${l.comments?`<div class="dim nc sub">“${esc(l.comments)}”</div>`:''}
-    <div class="links"><span class="price">${esc(price(l.price))}</span><a href="${esc(url(l))}" target="_blank" rel="noopener">Listing ↗</a><a href="https://www.discogs.com/release/${esc(r.id)}" target="_blank" rel="noopener">Release ↗</a></div></div>`;
-  $('art').onerror=()=>{$('art').removeAttribute('src');cache[r.id]?.v&&coverFrom(cache[r.id].v)}; // broken listing image: hide it, use the release's
+    <div class="sub">${esc([r.format,r.year,r.catalog_number].filter(Boolean).join(' · '))}<span class="dim" id="genres"></span></div>
+    ${l.src?`<div class="sub" id="fs">Checking prices…</div>`:`<div class="sub">Media ${esc(l.condition)} · Sleeve ${esc(l.sleeve_condition||'n/a')}</div>`}
+    ${words?`<div class="dim nc sub">“${esc(words)}”</div>`:''}
+    <div class="links"><span class="price" id="pr"${l.src?' title="Median of the lowest asking price of each pressing for sale"':''}>${esc(priceText(l)||'… EUR')}</span><a href="${esc(url(l))}" target="_blank" rel="noopener">${l.src?'Buy':'Listing'} ↗</a><a href="${esc(relUrl(l))}" target="_blank" rel="noopener">Release ↗</a></div></div>`;
+  $('art').onerror=()=>{$('art').removeAttribute('src');cache[r.id]?.v&&coverFrom(cache[r.id].v)}; // broken image: hide it, use the release's
+  if(l.med)paintPrice(l);
   mark();pump();
   vids=[];cur=-1;$('vids').innerHTML='<p class="empty">Loading…</p>';
   if(ready)yt.pauseVideo();
@@ -354,22 +508,37 @@ function show(n,auto=false,track=0){
   // wait a moment before asking Discogs, so holding ↓ doesn't burn the rate limit on records you skip past
   cache[r.id]?.v?tracks(l,auto,track):dt=setTimeout(()=>tracks(l,auto,track),150);
 }
-// the listing's own thumbnail comes first; the release's primary image fills in when that's missing or broken
+// the item's own thumbnail comes first; the release's primary image fills in when that's missing or broken
 function coverFrom(d){
   const img=(d.images||[]).find(x=>x.type==='primary')||d.images?.[0],u=img?.uri150||img?.uri||d.thumb;
   if(u&&!$('art').getAttribute('src'))$('art').src=u;
 }
+function paintPrice(l){
+  const t=priceText(l),k=items.indexOf(l),n=$('list').children[k]?.querySelector('.n');
+  if(n){n.textContent=t;n.classList.remove('dim')}
+  if(items[i]!==l)return;
+  $('pr').textContent=t;
+  const m=l.med,s=m.n===1?'':'s';
+  $('fs').textContent=m.n?`${m.copies} cop${m.copies===1?'y':'ies'} for sale across ${m.n} pressing${s}${m.of>SAMPLE?` (checked the ${SAMPLE} most-owned of ${m.of})`:''}`
+    :!m.of&&f.vinyl?'Never released on vinyl':'Nobody is selling this right now';
+}
+function startPrice(l){
+  if(l.med)return paintPrice(l);
+  priceOf(l,f.vinyl,()=>items[i]===l).then(m=>{if(m){l.med=m;paintPrice(l)}}).catch(e=>{if(items[i]===l)$('fs').textContent=e.message});
+}
 async function tracks(l,auto,track=0){
   try{
-    const d=await details(l.release.id);
+    const d=await details(await relId(l,true),true);
     if(items[i]!==l)return;
-    $('genres').textContent=[...(d.genres||[]),...(d.styles||[])].map(g=>' · '+g).join('');
+    const g=[...(d.genres||[]),...(d.styles||[])].join(' · '),r=l.release;
+    $('genres').textContent=g&&(r.format||r.year||r.catalog_number)?' · '+g:g;
     coverFrom(d);
+    if(l.src)startPrice(l);
     vids=videosOf(d);
     $('vids').innerHTML=vids.length?vids.map((v,k)=>`<div class="row" data-k="${k}"><span class="n">${String(k+1).padStart(2,'0')}</span><span class="t nc" title="${esc(v.t)}">${esc(v.t)}</span></div>`).join(''):'<p class="empty">No videos on Discogs.</p>';
     if(vids.length)play(Math.min(track,vids.length-1));
     else{stop();if(auto&&i+1<items.length)return show(i+1,true);note('No videos for this record. ↓ for the next one.')}
-    if(items[i+1])details(items[i+1].release.id).catch(()=>{}); // prefetch
+    if(items[i+1]?.release.id)details(items[i+1].release.id).catch(()=>{}); // prefetch
   }catch(e){if(items[i]===l){$('vids').innerHTML='';note(e.message)}}
 }
 
@@ -445,8 +614,8 @@ for(let d=0;d<ROW.length;d++)A['j'+d]=()=>{if(live())yt.seekTo(yt.getDuration()*
 const KEY={ArrowDown:'down',ArrowUp:'up',ArrowLeft:'ptrack',ArrowRight:'ntrack',j:'back5',l:'fwd5',k:'toggle',' ':'toggle',s:'keep',o:'open',m:'mute',q:'quality'};
 const STRIP=[['↑','up','Prev','Previous record'],['↓','down','Next','Next record'],['←','ptrack','Track−','Previous track'],['→','ntrack','Track+','Next track'],
   ['J','back5','−5s','Back 5 seconds'],['L','fwd5','+5s','Forward 5 seconds'],['K','toggle','Play','Play / pause (K or Space)'],
-  ['S','keep','Keep','Keep this record'],['O','open','Open','Open the listing on Discogs'],['M','mute','Mute','Mute / unmute'],['Q','quality','<span id="qd"></span>','Video quality: 144p or full'],['','jump','Seek %','The 13 number-row keys, left to right, jump through the track: first key = start, each next key ≈ 8% further']];
-// 0–9 is a label only: the digits are keyboard-only (or click the numbered progress bar)
+  ['S','keep','Keep','Keep this record'],['O','open','Open','Open the listing, or where to buy it, on Discogs'],['M','mute','Mute','Mute / unmute'],['Q','quality','<span id="qd"></span>','Video quality: 144p or full'],['','jump','Seek %','The 13 number-row keys, left to right, jump through the track: first key = start, each next key ≈ 8% further']];
+// the Seek key is a label only: the number row is keyboard-only (or click the numbered progress bar)
 $('keys').innerHTML='<h3>Keys</h3>'+STRIP.map(([c,a,w,t])=>`<div class="krow" title="${t}">${a==='jump'?`<span class="cap" data-f="jump">${c}</span>`:`<button class="cap" data-f="${a}" data-a="${a}" tabindex="-1">${c}</button>`}<span class="kd">${w}</span></div>`).join('');
 rowLabels(rowChars); // fill the Seek key now that it exists
 $('qd').textContent=hq?'Full':'144p';
@@ -473,23 +642,39 @@ document.addEventListener('keydown',e=>{
 // if focus ever lands inside the YouTube frame, take it back so the keys keep working
 window.addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement?.tagName==='IFRAME'){document.activeElement.blur();window.focus()}},0));
 
-/* ---------- dig, filters, list clicks ---------- */
+/* ---------- source, dig, filters, list clicks ---------- */
+// the controls follow the source: its own sort options; price range for seller stock, "has vinyl" for the rest
+function srcUI(){
+  const raw=$('seller').value.trim(),s=parseSource(raw),t=s?.t||'seller',opts=SRC[t].sorts||[['','Discogs order']];
+  $('srcl').textContent=s?LABEL[t]:raw?'?':'';
+  $('srcl').title=s?s.name:'Not a link Seller dig can read: use a seller, artist, label, album (master), list, wantlist, collection or search link';
+  $('srcl').classList.toggle('err',!s&&!!raw);
+  if($('sort').dataset.t!==t){
+    const want=load('sort:'+t,t==='seller'?prefs.sort:null);
+    $('sort').innerHTML=opts.map(([v,n])=>`<option value="${v}">${n}</option>`).join('');
+    $('sort').value=opts.some(o=>o[0]===want)?want:opts[0][0];$('sort').dataset.t=t;
+  }
+  $('sort').disabled=opts.length<2;
+  $('pricef').hidden=t!=='seller';$('hvl').hidden=t==='seller';
+  $('vinyl').parentElement.title=t==='seller'?'Only vinyl listings':'Price from vinyl pressings only';
+}
 // from: a saved position to return to (only used when the page opens), else start at the top
 function dig(from){
-  seller=sellerName($('seller').value);
-  if(!seller)return msg('Enter a seller name.',true);
+  srcUI();
+  src=parseSource($('seller').value);
+  if(!src)return msg('Type a seller name, or paste a Discogs link: seller, artist, label, album (master), list, wantlist, collection or search.',true);
   if(!$('tok').value.trim())return openGuide();
-  f={sort:$('sort').value,genre:$('genre').value,min:$('min').value,max:$('max').value,vinyl:$('vinyl').checked};
-  save('seller',$('seller').value);save('tok',$('tok').value.trim());save('prefs',f);
-  run++;items=[];queue=[];i=-1;page=0;pages=1;seen=0;loading=pumping=false;vids=[];
+  f={sort:$('sort').value,genre:$('genre').value,min:$('min').value,max:$('max').value,vinyl:$('vinyl').checked,hasvinyl:$('hasvinyl').checked};
+  save('seller',$('seller').value);save('tok',$('tok').value.trim());save('prefs',{...prefs,...f});save('sort:'+src.t,f.sort);
+  run++;items=[];queue=[];seenIds.clear();i=-1;page=0;pages=1;total=0;seen=0;loading=pumping=false;vids=[];
   $('list').innerHTML='';$('vids').innerHTML='';$('meta').innerHTML='<p class="dim">Loading…</p>';stop();note('');count();
   resume=from?.k===digKey()?from:null;
   if(resume)$('meta').innerHTML=`<p class="dim">Returning to record ${resume.i+1}, where you left off…</p>`;
-  msg('Loading '+seller+'…');more();
+  msg(`Loading ${LABEL[src.t].toLowerCase()} ${src.name}…`);more();
 }
 $('go').onclick=()=>dig();
-// changing a filter or the sort reloads the seller from the start; filters never touch the kept list
-for(const k of ['sort','genre','min','max','vinyl'])$(k).addEventListener('change',e=>{e.target.blur();if(seller)$('go').click()});
+// changing a filter or the sort reloads from the start; filters never touch the kept list
+for(const k of ['sort','genre','min','max','vinyl','hasvinyl'])$(k).addEventListener('change',e=>{e.target.blur();if(src)$('go').click()});
 $('list').onclick=e=>{const r=e.target.closest('[data-k]');if(r)show(+r.dataset.k)};
 $('vids').onclick=e=>{const r=e.target.closest('[data-k]');if(r)play(+r.dataset.k)};
 $('kept').onclick=e=>{const b=e.target.closest('button');if(!b)return;kept=kept.filter(k=>String(k.id)!==b.dataset.id);save('kept',kept);renderKept();
@@ -507,12 +692,12 @@ for(const s of document.querySelectorAll('.split')){
 }
 function saveLayout(){const o={};for(const v of LAYOUT){const x=root.style.getPropertyValue(v);if(x)o[v]=x}save('layout',o)}
 
-count();renderKept();
+count();renderKept();srcUI();
 /* ---------- token guide ---------- */
 const hasTok=()=>!!$('tok').value.trim();
 function tokUI(){
   $('gettok').hidden=hasTok();
-  if(!items.length)$('meta').innerHTML=hasTok()?'<p class="dim">Enter a seller above and press Dig.</p>'
+  if(!items.length)$('meta').innerHTML=hasTok()?'<p class="dim">Type a seller name, or paste a Discogs link: seller, artist, label, album, list, wantlist, collection or search. Then press Dig.</p>'
     :'<div class="start"><p class="dim">Seller dig needs a free Discogs token first.</p><button class="pri" data-guide>Get a Discogs token · 1 minute</button></div>';
 }
 function openGuide(){$('gmsg').textContent='Saved only in this browser.';$('gmsg').className='dim';$('gtok').value='';$('guide').showModal()}
@@ -528,16 +713,16 @@ async function saveTok(){
   if(!r?.ok){$('gmsg').textContent='Discogs didn’t accept that. Copy the token again and paste it here.';$('gmsg').className='err';return}
   const me=await r.json().catch(()=>({}));
   $('tok').value=t;save('tok',t);$('guide').close();tokUI();
-  if(sellerName($('seller').value))$('go').click();
-  else{msg(`Token works${me.username?' (logged in as '+me.username+')':''}. Now enter a seller.`);$('seller').focus()}
+  if(parseSource($('seller').value))$('go').click();
+  else{msg(`Token works${me.username?' (logged in as '+me.username+')':''}. Now enter a seller or paste a Discogs link.`);$('seller').focus()}
 }
 $('gsave').onclick=saveTok;
 $('gtok').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();saveTok()}});
 $('gtok').addEventListener('paste',()=>setTimeout(saveTok)); // pasting is enough, no extra click
 tokUI();
 msg(hasTok()?'Ready.':'No Discogs token yet: press Get token.');
-// pick up where you left off: same seller and filters, open at the saved record and track
-if(hasTok()&&sellerName($('seller').value))dig(load('pos',null));
+// pick up where you left off: same source and filters, open at the saved record and track
+if(hasTok()&&parseSource($('seller').value))dig(load('pos',null));
 document.head.append(Object.assign(document.createElement('script'),{src:'https://www.youtube.com/iframe_api'}));
 }
 </script>
