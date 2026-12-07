@@ -95,7 +95,7 @@ h2{font:inherit;font-size:26px;line-height:1.05;margin:1px 0 3px}
 #list,#kept{padding:0 6px}
 #list .row{content-visibility:auto;contain-intrinsic-size:auto 23px}
 #keptbox{display:grid;grid-template-rows:auto minmax(0,1fr);padding-top:6px}
-#kept .row{cursor:default}
+#kept .go{text-decoration:none;flex:none}#kept .go:hover{text-shadow:var(--glow)}
 #kept button{min-height:20px;padding:0 5px;border:0}
 .empty{padding:4px 6px;color:var(--dim)}
 .pri{background:var(--amb);color:var(--ink);text-shadow:none;border-color:var(--amb)}
@@ -153,10 +153,10 @@ h2{font:inherit;font-size:26px;line-height:1.05;margin:1px 0 3px}
     <label><input type="checkbox" id="vinyl" checked> Vinyl</label>
     <label id="hvl" title="Hide releases that never came out on vinyl" hidden><input type="checkbox" id="hasvinyl"> Has vinyl</label>
   </div>
-  <h3 id="count">Records <span class="dim">↑ / ↓</span></h3>
+  <h3 id="count">Records <span class="dim" id="rar">↑ / ↓</span></h3>
   <div id="list"></div>
   <div class="split" data-v="--kh" data-ax="y" data-end title="Drag to resize, double-click to reset"></div>
-  <div id="keptbox"><h3 id="kh">Kept <span id="kn">0</span><button id="cpy" title="Copy the kept list as text">Copy</button><button id="csv" title="Download the kept list as a CSV file">CSV ↓</button></h3><div id="kept"></div></div>
+  <div id="keptbox"><h3 id="kh">Kept <span id="kn">0</span><span class="dim" id="kar" hidden>↑ / ↓</span><button id="cpy" title="Copy the kept list as text">Copy</button><button id="csv" title="Download the kept list as a CSV file">CSV ↓</button></h3><div id="kept"></div></div>
 </aside>
 <dialog id="guide" aria-labelledby="gt">
   <div class="gh"><span id="gt">Get a Discogs token · 1 minute</span><button id="gclose" aria-label="Close">✕</button></div>
@@ -274,6 +274,7 @@ const rowLabels=chars=>{
 rowLabels(rowChars);
 // show the characters printed on this keyboard (Chrome/Edge can tell; others keep the US labels)
 navigator.keyboard?.getLayoutMap?.().then(m=>{const c=ROW.map(k=>m.get(k));if(c.every(Boolean))rowLabels(c)}).catch(()=>{});
+let view='rec',ki=-1,shown=null,lastGone=null; // ↑/↓ walk the records ('rec') or the kept list ('kept'); shown = the record on screen
 let items=[],queue=[],i=-1,page=0,pages=1,total=0,seen=0,loading=false,pumping=false,src=null,run=0,f={},kept=load('kept',[]);
 const seenIds=new Set(),cache={},mcache={},vercache={},scache={};
 // answers worth keeping between visits: genres, "came out on vinyl", prices (6 h)
@@ -285,7 +286,7 @@ const G=keeper('genres',20000),V=keeper('vinylOf',20000),PR=keeper('prices',5000
 // where you were: the record (by id) and track, for the same source, sort and filters
 let resume=null;
 const digKey=()=>JSON.stringify([src?.t,src?.id,f.sort,f.genre,f.min,f.max,f.vinyl,f.hasvinyl]);
-const savePos=()=>{if(items[i])save('pos',{k:digKey(),id:items[i].id,i,t:Math.max(cur,0)})};
+const savePos=()=>{if(view==='rec'&&items[i])save('pos',{k:digKey(),id:items[i].id,i,t:Math.max(cur,0)})};
 $('seller').value=load('seller','');$('tok').value=load('tok','');
 // remembered as you type, not only when you press Dig
 $('seller').addEventListener('input',()=>{save('seller',$('seller').value);srcUI()});$('tok').addEventListener('input',()=>save('tok',$('tok').value.trim()));
@@ -362,7 +363,7 @@ async function pump(){
       queue.shift();
       items.push(l);addRow(items.length-1);status();
       if(resume?.id===l.id)show(items.length-1,false,resume.t);
-      else if(i<0&&!resume)show(0);
+      else if(i<0&&!resume&&view==='rec')show(0);
     }
   }finally{if(my===run)pumping=false}
   if(my!==run||queue.length)return;
@@ -456,8 +457,10 @@ function addRow(k){$('list').insertAdjacentHTML('beforeend',rowHTML(items[k],k))
 const renderList=()=>{$('list').innerHTML=items.map(rowHTML).join('');mark()};
 const count=()=>$('count').firstChild.textContent=`Records ${items.length}${page<pages||queue.length?'+':''} `;
 function mark(){
-  $('list').querySelector('.on')?.classList.remove('on');
-  const r=$('list').children[i];if(r){r.classList.add('on');r.scrollIntoView({block:'nearest'})}
+  for(const id of ['list','kept'])$(id).querySelector('.on')?.classList.remove('on');
+  const r=view==='rec'?$('list').children[i]:kept[ki]?.l===shown&&$('kept').children[ki];
+  if(r){r.classList.add('on');r.scrollIntoView({block:'nearest'})}
+  $('rar').hidden=view!=='rec';$('kar').hidden=view!=='kept';
 }
 // export: CSV for spreadsheets, plain text for pasting into a message
 const cell=v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'}; // leading ' stops spreadsheets running a title as a formula
@@ -477,26 +480,44 @@ $('cpy').onclick=()=>{
 };
 function renderKept(){
   $('kn').textContent=kept.length;
-  $('kept').innerHTML=kept.length?kept.map(k=>`<div class="row"><a class="t nc" href="${esc(k.uri)}" target="_blank" rel="noopener" title="${esc(k.d)}">${esc(k.d)}</a><i class="lead"></i><span class="n">${esc(k.p)}</span><button data-id="${esc(k.id)}" aria-label="Remove">✕</button></div>`).join(''):'<p class="empty">Press S to keep the current record.</p>';
+  $('kept').innerHTML=kept.length?kept.map((k,n)=>`<div class="row" data-n="${n}"><a class="go" href="${esc(k.uri)}" target="_blank" rel="noopener" title="Open on Discogs">↖</a><span class="t nc" title="${esc(k.d)}">${esc(k.d)}</span><i class="lead"></i><span class="n">${esc(k.p)}</span><button data-id="${esc(k.id)}" aria-label="Remove">✕</button></div>`).join(''):'<p class="empty">Press S to keep the current record.</p>';
+  mark();
+}
+// kept rows carry the record itself (l); older ones only an id, so rebuild what it tells us (seller listings are fetched when played)
+const kl=k=>k.l||=/^[rm]\d+$/.test(k.id)?{id:k.id,src:true,master:k.id[0]==='m'?+k.id.slice(1):undefined,release:{id:k.id[0]==='r'?+k.id.slice(1):undefined,description:k.d}}
+  :{id:k.id,uri:k.uri,legacy:true,release:{description:k.d}};
+// the ★ in the records list and on screen follow the kept list
+function star(id){
+  const k=items.findIndex(l=>String(l.id)===String(id)),t=$('list').children[k]?.querySelector('.t');if(t)t.textContent=(isKept(items[k])?'* ':'')+title(items[k]);
+  if(shown&&String(shown.id)===String(id))$('kst').textContent=isKept(shown)?'★ Kept':'☆ Not kept';
+}
+function unkeep(id){
+  const n=kept.findIndex(k=>String(k.id)===String(id));if(n<0)return;
+  lastGone={k:kept[n],n};kept=kept.filter((_,x)=>x!==n);
+  if(view==='kept'&&n<=ki)ki--; // ↓ still goes to the record after it
+  save('kept',kept);renderKept();star(id);
 }
 function keep(){
-  const l=items[i];if(!l)return;
-  kept=isKept(l)?kept.filter(k=>k.id!==l.id):[...kept,{id:l.id,uri:url(l),d:title(l),p:priceText(l),c:l.src?'':`${l.condition||''} / ${l.sleeve_condition||''}`,s:`${LABEL[src.t]}: ${src.name}`,at:new Date().toLocaleString()}];
-  save('kept',kept);renderKept();
-  const t=$('list').children[i]?.querySelector('.t');if(t)t.textContent=(isKept(l)?'* ':'')+title(l);
-  $('kst').textContent=isKept(l)?'★ Kept':'☆ Not kept';
+  const l=shown;if(!l)return;
+  if(isKept(l))return unkeep(l.id);
+  if(lastGone?.k.l===l){ // S twice on a kept record: put it back where it was
+    kept.splice(lastGone.n,0,lastGone.k);if(view==='kept')ki=lastGone.n;
+  }else kept=[...kept,{id:l.id,uri:url(l),d:title(l),p:priceText(l),c:l.src?'':`${l.condition||''} / ${l.sleeve_condition||''}`,s:`${LABEL[src.t]}: ${src.name}`,at:new Date().toLocaleString(),l:slim(l)}];
+  save('kept',kept);renderKept();star(l.id);
 }
 
 /* ---------- the current record ---------- */
 let dt;
+const at=()=>view==='kept'?ki:i,size=()=>view==='kept'?kept.length:items.length;
 function show(n,auto=false,track=0){
-  if(n<0||n>=items.length)return;
+  if(n<0||n>=size())return;
   resume=null; // landed (or you moved yourself): stop hunting for the saved record
-  i=Math.max(0,Math.min(n,items.length-1));
+  if(view==='kept')ki=n;else i=n;
+  shown=view==='kept'?kl(kept[ki]):items[i];
   cur=-1;savePos();
-  const l=items[i],r=l.release,words=l.src?l.note:l.comments;
+  const l=shown,r=l.release,words=l.src?l.note:l.comments;
   $('meta').innerHTML=`<img id="art" alt=""${r.thumbnail?` src="${esc(r.thumbnail)}"`:''}><div>
-    <div class="dim sub">Record ${i+1} / ${items.length}${page<pages||queue.length?'+':''} · <span id="kst">${isKept(l)?'★ Kept':'☆ Not kept'}</span></div>
+    <div class="dim sub">${view==='kept'?`Kept ${ki+1} / ${kept.length}`:`Record ${i+1} / ${items.length}${page<pages||queue.length?'+':''}`} · <span id="kst">${isKept(l)?'★ Kept':'☆ Not kept'}</span></div>
     <h2 class="nc">${esc(title(l))}</h2>
     <div class="sub">${esc([r.format,r.year,r.catalog_number].filter(Boolean).join(' · '))}<span class="dim" id="genres"></span></div>
     ${l.src?`<div class="sub" id="fs">Checking prices…</div>`:`<div class="sub">Media ${esc(l.condition)} · Sleeve ${esc(l.sleeve_condition||'n/a')}</div>`}
@@ -520,7 +541,7 @@ function paintPrice(l){
   const t=priceText(l),k=items.indexOf(l),n=$('list').children[k]?.querySelector('.n');
   if(n){n.textContent=t;n.classList.remove('dim')}
   saveListSoon();
-  if(items[i]!==l)return;
+  if(shown!==l)return;
   $('pr').textContent=t;
   const m=l.med,s=m.n===1?'':'s';
   $('fs').textContent=m.n?`${m.copies} cop${m.copies===1?'y':'ies'} for sale across ${m.n} pressing${s}${m.of>SAMPLE?` (checked the ${SAMPLE} most-owned of ${m.of})`:''}`
@@ -528,12 +549,17 @@ function paintPrice(l){
 }
 function startPrice(l){
   if(l.med)return paintPrice(l);
-  priceOf(l,f.vinyl,()=>items[i]===l).then(m=>{if(m){l.med=m;paintPrice(l)}}).catch(e=>{if(items[i]===l)$('fs').textContent=e.message});
+  priceOf(l,f.vinyl,()=>shown===l).then(m=>{if(m){l.med=m;paintPrice(l)}}).catch(e=>{if(shown===l)$('fs').textContent=e.message});
 }
 async function tracks(l,auto,track=0){
   try{
+    if(l.legacy){
+      const x=await api('/marketplace/listings/'+l.id,0).catch(()=>{throw new Error('No longer for sale, and kept before Seller dig saved its details. ↖ opens it on Discogs.')});
+      Object.assign(l,slim(x),{legacy:false});save('kept',kept);
+      return shown===l&&show(at(),auto,track);
+    }
     const d=await details(await relId(l,0),0);
-    if(items[i]!==l)return;
+    if(shown!==l)return;
     const g=[...(d.genres||[]),...(d.styles||[])].join(' · '),r=l.release;
     $('genres').textContent=g&&(r.format||r.year||r.catalog_number)?' · '+g:g;
     coverFrom(d);
@@ -541,9 +567,9 @@ async function tracks(l,auto,track=0){
     vids=videosOf(d);
     $('vids').innerHTML=vids.length?vids.map((v,k)=>`<div class="row" data-k="${k}"><span class="n">${String(k+1).padStart(2,'0')}</span><span class="t nc" title="${esc(v.t)}">${esc(v.t)}</span></div>`).join(''):'<p class="empty">No videos on Discogs.</p>';
     if(vids.length)play(Math.min(track,vids.length-1));
-    else{stop();if(auto&&i+1<items.length)return show(i+1,true);note('No videos for this record. ↓ for the next one.')}
-    if(items[i+1]?.release.id)details(items[i+1].release.id).catch(()=>{}); // prefetch
-  }catch(e){if(items[i]===l){$('vids').innerHTML='';note(e.message)}}
+    else{stop();if(auto&&at()+1<size())return show(at()+1,true);note('No videos for this record. ↓ for the next one.')}
+    const nx=view==='kept'?kept[ki+1]&&kl(kept[ki+1]):items[i+1];if(nx?.release.id)details(nx.release.id).catch(()=>{}); // prefetch
+  }catch(e){if(shown===l){$('vids').innerHTML='';note(e.message)}}
 }
 
 /* ---------- player ---------- */
@@ -560,7 +586,7 @@ function play(k){
 }
 function stop(){want=null;cur=-1;if(ready)yt.stopVideo();$('box').classList.add('idle');$('fill').style.transform='scaleX(0)';$('tnow').textContent=$('tdur').textContent='00:00'}
 // end of a track: next track, after the last one the next record
-const next=()=>cur+1<vids.length?play(cur+1):i+1<items.length?show(i+1,true):(stop(),note('End of the loaded records.'));
+const next=()=>cur+1<vids.length?play(cur+1):at()+1<size()?show(at()+1,true):(stop(),note(view==='kept'?'End of the kept list.':'End of the loaded records.'));
 // YouTube picks quality from the player's size, so it plays at 256×144 (144p) and is scaled up. Q switches to full size.
 function fit(){
   if(!ready)return;
@@ -605,12 +631,12 @@ $('cover').onclick=()=>act('toggle');
 /* ---------- keys ---------- */
 const seek=d=>{if(live())yt.seekTo(Math.max(0,yt.getCurrentTime()+d),true)};
 const A={
-  down:()=>show(i+1),up:()=>show(i-1),
+  down:()=>show(at()+1),up:()=>show(at()-1),
   back5:()=>seek(-5),fwd5:()=>seek(5),
   toggle:()=>{if(live())yt.getPlayerState()===1?yt.pauseVideo():yt.playVideo()},
   ptrack:()=>play(cur-1),ntrack:()=>play(cur+1),
   keep,
-  open:()=>{if(items[i])window.open(url(items[i]),'_blank','noopener')},
+  open:()=>{if(shown)window.open(url(shown),'_blank','noopener')},
   mute:()=>{if(ready){yt.isMuted()?yt.unMute():yt.mute();setTimeout(stateText,60)}},
   quality:()=>{hq=!hq;save('hq',hq);fit();$('qd').textContent=hq?'Full':'144p'},
 };
@@ -686,6 +712,7 @@ async function refresh(my){
   items=items.filter(still);queue=queue.filter(l=>now.has(l.id));i=items.indexOf(cur);
   renderList();savePos();
   const pos=document.querySelector('#meta .sub')?.firstChild;
+  if(shown!==cur)return status(),msg(gone?`${gone} record${gone===1?'':'s'} sold or delisted since last time, removed.`:'Up to date: nothing sold since last time.');
   if(cur&&pos)pos.textContent=`Record ${i+1} / ${items.length}${page<pages||queue.length?'+':''} · `;
   if(cur&&!cur.src&&$('pr'))$('pr').textContent=priceText(cur);
   if(cur&&!now.has(cur.id))$('kst').textContent='Sold or delisted since last time';
@@ -716,7 +743,7 @@ function dig(from){
   if(!$('tok').value.trim())return openGuide();
   f={sort:$('sort').value,genre:$('genre').value,min:$('min').value,max:$('max').value,vinyl:$('vinyl').checked,hasvinyl:$('hasvinyl').checked};
   save('seller',$('seller').value);save('tok',$('tok').value.trim());save('prefs',{...prefs,...f});save('sort:'+src.t,f.sort);
-  run++;items=[];queue=[];seenIds.clear();i=-1;page=0;pages=1;total=0;seen=0;loading=pumping=false;vids=[];
+  run++;items=[];queue=[];seenIds.clear();i=-1;view='rec';shown=null;page=0;pages=1;total=0;seen=0;loading=pumping=false;vids=[];
   $('list').innerHTML='';$('vids').innerHTML='';$('meta').innerHTML='<p class="dim">Loading…</p>';stop();note('');count();
   resume=from?.k===digKey()?from:null;
   const sv=resume&&load('list',null);
@@ -727,10 +754,13 @@ function dig(from){
 $('go').onclick=()=>dig();
 // changing a filter or the sort reloads from the start; filters never touch the kept list
 for(const k of ['sort','genre','min','max','vinyl','hasvinyl'])$(k).addEventListener('change',e=>{e.target.blur();if(src)$('go').click()});
-$('list').onclick=e=>{const r=e.target.closest('[data-k]');if(r)show(+r.dataset.k)};
+$('list').onclick=e=>{const r=e.target.closest('[data-k]');if(r){view='rec';show(+r.dataset.k)}};
 $('vids').onclick=e=>{const r=e.target.closest('[data-k]');if(r)play(+r.dataset.k)};
-$('kept').onclick=e=>{const b=e.target.closest('button');if(!b)return;kept=kept.filter(k=>String(k.id)!==b.dataset.id);save('kept',kept);renderKept();
-  const k=items.findIndex(l=>String(l.id)===b.dataset.id),t=$('list').children[k]?.querySelector('.t');if(t)t.textContent=title(items[k]);if(k===i)$('kst').textContent='☆ Not kept'};
+// ✕ removes, ↖ opens on Discogs, the rest of the row plays it here and ↑/↓ then walk the kept list
+$('kept').onclick=e=>{
+  const b=e.target.closest('button');if(b)return unkeep(b.dataset.id);
+  const r=!e.target.closest('a')&&e.target.closest('[data-n]');if(r){view='kept';show(+r.dataset.n)}
+};
 
 /* ---------- movable dividers ---------- */
 for(const s of document.querySelectorAll('.split')){

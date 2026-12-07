@@ -36,3 +36,5 @@ Everything runs in your browser. You need a free Discogs personal access token: 
 | O | open the listing, or where to buy it, on Discogs |
 | M | mute |
 | Q | 144p / full quality |
+
+In the Kept list, ↖ opens a record on Discogs. Click anywhere else on a row to play it here: ↑ / ↓ then walk the kept list instead of the records, until you click a record in the records list.
