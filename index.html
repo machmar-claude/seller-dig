@@ -98,6 +98,24 @@ h2{font:inherit;font-size:26px;line-height:1.05;margin:1px 0 3px}
 #kept .go{text-decoration:none;flex:none}#kept .go:hover{text-shadow:var(--glow)}
 #kept button{min-height:20px;padding:0 5px;border:0}
 .empty{padding:4px 6px;color:var(--dim)}
+/* unkept in the kept list: square-dot outline and dotted text instead of the filled bar, until you move on */
+#kept .row.gone{color:var(--amb);text-shadow:var(--glow);background:linear-gradient(90deg,var(--amb) 50%,transparent 0) 0 0/4px 2px repeat-x,linear-gradient(90deg,var(--amb) 50%,transparent 0) 0 100%/4px 2px repeat-x,linear-gradient(var(--amb) 50%,transparent 0) 0 0/2px 4px repeat-y,linear-gradient(var(--amb) 50%,transparent 0) 100% 0/2px 4px repeat-y}
+#kept .row.gone :is(.t,.n){color:transparent;text-shadow:none;background:conic-gradient(at 2px 2px,transparent 75%,var(--amb) 0) 0 0/3px 3px;-webkit-background-clip:text;background-clip:text}
+#kept .row.gone .lead{border-color:var(--dim)}
+#clr{position:sticky;bottom:4px;display:block;margin:6px auto 2px;background:var(--bg)}
+/* small menus: earlier lists, genres */
+.pop{position:absolute;z-index:5;top:100%;background:var(--bg);border:1px solid var(--amb);box-shadow:0 0 20px rgba(255,140,30,.25);padding:4px;max-height:60vh}
+.pop[hidden]{display:none!important}
+.pop .row button{min-height:20px;padding:0 6px}
+#top,#filters{position:relative}
+#hist{flex:none;padding:1px 4px}
+#hpop{left:12px;width:min(40em,calc(100% - 24px));overflow:auto}
+#genre{flex:1 1 0;width:0;overflow:hidden;text-overflow:ellipsis;text-align:left;padding:1px 4px}
+#gpop{left:12px;right:12px;display:flex;gap:4px}
+#gcol,#scol{flex:1;overflow:auto}
+#gpop label{flex:1;display:flex;gap:6px;align-items:center;cursor:pointer;overflow:hidden}
+#gpop input{min-height:0;flex:none;margin:0}
+#scol h3{padding:0 6px}
 .pri{background:var(--amb);color:var(--ink);text-shadow:none;border-color:var(--amb)}
 #gettok{flex:none}
 .start{display:grid;gap:8px;justify-items:start}
@@ -120,7 +138,7 @@ h2{font:inherit;font-size:26px;line-height:1.05;margin:1px 0 3px}
 <div id="left">
   <header id="top">
     <span>Seller dig</span>
-    <input id="seller" placeholder="seller, or any Discogs link" aria-label="Seller name or Discogs link (artist, label, album, list, wantlist, collection, search)" title="A seller name, or a Discogs link: seller, artist, label, album (master), list, wantlist, collection or search page"><span id="srcl" class="dim"></span>
+    <input id="seller" placeholder="seller, or any Discogs link" aria-label="Seller name or Discogs link (artist, label, album, list, wantlist, collection, search)" title="A seller name, or a Discogs link: seller, artist, label, album (master), list, wantlist, collection or search page"><span id="srcl" class="dim"></span><button id="hist" aria-label="Lists you dug before" title="Lists you dug before" aria-haspopup="true">▾</button><div id="hpop" class="pop" hidden></div>
     <input id="tok" type="password" placeholder="discogs token" aria-label="Discogs personal access token">
     <button id="gettok" class="pri" data-guide hidden>Get token</button>
     <button id="go">Dig ↵</button>
@@ -148,15 +166,16 @@ h2{font:inherit;font-size:26px;line-height:1.05;margin:1px 0 3px}
 <aside id="right">
   <div id="filters">
     <select id="sort" aria-label="Sort"><option value="listed:desc">Newest</option><option value="price:asc">Cheapest</option><option value="price:desc">Priciest</option><option value="artist:asc">Artist A–Z</option><option value="label:asc">Label A–Z</option></select>
-    <select id="genre" aria-label="Genre"><option value="">Any genre</option></select>
+    <button id="genre" aria-label="Genres and styles" aria-haspopup="true">Any genre</button>
     <span id="pricef"><input id="min" type="number" min="0" step="any" placeholder="min" aria-label="Minimum price"><span class="dim">–</span><input id="max" type="number" min="0" step="any" placeholder="max" aria-label="Maximum price"></span>
     <label><input type="checkbox" id="vinyl" checked> Vinyl</label>
     <label id="hvl" title="Hide releases that never came out on vinyl" hidden><input type="checkbox" id="hasvinyl"> Has vinyl</label>
+    <div id="gpop" class="pop" hidden><div id="gcol"></div><div id="scol" hidden></div></div>
   </div>
   <h3 id="count">Records <span class="dim" id="rar">↑ / ↓</span></h3>
   <div id="list"></div>
   <div class="split" data-v="--kh" data-ax="y" data-end title="Drag to resize, double-click to reset"></div>
-  <div id="keptbox"><h3 id="kh">Kept <span id="kn">0</span><span class="dim" id="kar" hidden>↑ / ↓</span><button id="cpy" title="Copy the kept list as text">Copy</button><button id="csv" title="Download the kept list as a CSV file">CSV ↓</button></h3><div id="kept"></div></div>
+  <div id="keptbox"><h3 id="kh"><span id="kt">Kept</span><span id="kn">0</span><span class="dim" id="kar" hidden>↑ / ↓</span><button id="trash" title="Records you kept, then removed" aria-label="Removed records">🗑︎</button><button id="cpy" title="Copy the kept list as text">Copy</button><button id="csv" title="Download the kept list as a CSV file">CSV ↓</button></h3><div id="kept"></div></div>
 </aside>
 <dialog id="guide" aria-labelledby="gt">
   <div class="gh"><span id="gt">Get a Discogs token · 1 minute</span><button id="gclose" aria-label="Close">✕</button></div>
@@ -231,8 +250,8 @@ const fmtOf=fs=>(fs||[]).map(x=>[(x.qty>1?x.qty+'×':'')+x.name,...(x.descriptio
 const who=as=>(as||[]).map(a=>(a.name||'').replace(/ \(\d+\)$/,'')).join(', ');
 // rel: release id (null until known for a bare album); master: album id; own: price this pressing alone
 const toItem=o=>({id:o.rel?'r'+o.rel:'m'+o.master,master:o.master||null,own:!!o.own,note:o.note||'',src:true,
-  release:{id:o.rel||null,description:o.title,format:o.fmt||'',thumbnail:o.thumb||'',year:o.year||'',catalog_number:o.catno||'',genres:o.genres}});
-const basic=b=>toItem({rel:b.id,master:b.master_id,title:`${who(b.artists)} – ${b.title}`,fmt:fmtOf(b.formats),year:b.year,thumb:b.thumb||b.cover_image,catno:b.labels?.[0]?.catno,genres:b.genres});
+  release:{id:o.rel||null,description:o.title,format:o.fmt||'',thumbnail:o.thumb||'',year:o.year||'',catalog_number:o.catno||'',genres:o.genres,styles:o.styles}});
+const basic=b=>toItem({rel:b.id,master:b.master_id,title:`${who(b.artists)} – ${b.title}`,fmt:fmtOf(b.formats),year:b.year,thumb:b.thumb||b.cover_image,catno:b.labels?.[0]?.catno,genres:b.genres,styles:b.styles});
 const SRC={
   seller:{path:(s,p,o)=>`/users/${encodeURIComponent(s.id)}/inventory?per_page=100&page=${p}${o}`,list:d=>d.listings,map:l=>l.release?l:null,
     sorts:[['listed:desc','Newest'],['price:asc','Cheapest'],['price:desc','Priciest'],['artist:asc','Artist A–Z'],['label:asc','Label A–Z']]},
@@ -251,7 +270,7 @@ const SRC={
   list:{path:(s,p)=>`/lists/${s.id}?per_page=100&page=${p}`,list:d=>(d.items||[]).filter(x=>x.type==='release'||x.type==='master'),
     map:x=>toItem({rel:x.type==='release'?x.id:null,master:x.type==='master'?x.id:null,title:x.display_title,thumb:x.image_url,note:x.comment})},
   search:{path:(s,p)=>`/database/search?${s.id}&per_page=100&page=${p}`,list:d=>d.results,
-    map:r=>toItem({rel:r.type==='master'?null:r.id,master:r.type==='master'?r.id:(r.master_id||null),title:r.title,fmt:(r.format||[]).join(', '),year:r.year,thumb:r.thumb,catno:r.catno,genres:r.genre})},
+    map:r=>toItem({rel:r.type==='master'?null:r.id,master:r.type==='master'?r.id:(r.master_id||null),title:r.title,fmt:(r.format||[]).join(', '),year:r.year,thumb:r.thumb,catno:r.catno,genres:r.genre,styles:r.style})},
 };
 // filters that a seller listing itself can answer; genre and "has vinyl" need more lookups
 const passes=(l,f)=>!!l.release&&(!f.vinyl||isVinyl(l.release.format))&&(f.min===''||+l.price?.value>=+f.min)&&(f.max===''||+l.price?.value<=+f.max);
@@ -259,8 +278,29 @@ const L=(fmt,v)=>({release:{format:fmt},price:{value:v}});
 console.assert(passes(L('LP',10),{vinyl:true,min:'',max:''})&&!passes(L('CD',10),{vinyl:true,min:'',max:''})&&passes(L('CD',10),{vinyl:false,min:'10',max:'10'})&&!passes(L('LP',9.99),{vinyl:true,min:'10',max:''})&&!passes(L('LP',21),{vinyl:true,min:'',max:'20'}),'passes');
 console.assert(basic({id:5,master_id:9,title:'T',artists:[{name:'A (2)'}],formats:[{name:'Vinyl',qty:'2',descriptions:['LP']}]}).release.description==='A – T'&&basic({id:5,formats:[{name:'Vinyl',qty:'2',descriptions:['LP']}]}).release.format==='2×Vinyl, LP','basic');
 
-const GENRES=['Blues','Brass & Military',"Children's",'Classical','Electronic','Folk, World, & Country','Funk / Soul','Hip Hop','Jazz','Latin','Non-Music','Pop','Reggae','Rock','Stage & Screen'];
-$('genre').innerHTML+=GENRES.map(g=>`<option>${esc(g)}</option>`).join('');
+// Discogs genres and their styles (subgenres). shortcut: typed out from Discogs' style list; a style missing here can't be picked, add it if you meet one
+const STYLES={
+  Blues:'Boogie Woogie|Chicago Blues|Country Blues|Delta Blues|East Coast Blues|Electric Blues|Harmonica Blues|Hill Country Blues|Jump Blues|Louisiana Blues|Memphis Blues|Modern Electric Blues|Piano Blues|Piedmont Blues|Rhythm & Blues|Texas Blues',
+  'Brass & Military':'Brass Band|Marches|Military|Pipe & Drum',
+  "Children's":'Educational|Nursery Rhymes|Story',
+  Classical:'Baroque|Choral|Classical|Contemporary|Early|Impressionist|Medieval|Modern|Neo-Classical|Neo-Romantic|Opera|Operetta|Oratorio|Post-Modern|Renaissance|Romantic|Serial|Twelve-tone|Zarzuela',
+  Electronic:'Abstract|Acid|Acid House|Acid Jazz|Ambient|Baltimore Club|Bass Music|Bassline|Beatdown|Berlin-School|Big Beat|Bleep|Breakbeat|Breakcore|Breaks|Broken Beat|Chillwave|Chiptune|Dance-pop|Dark Ambient|Darkwave|Deep House|Deep Techno|Disco|Disco Polo|Donk|Doomcore|Downtempo|Drone|Drum n Bass|Dub|Dub Techno|Dubstep|Dungeon Synth|EBM|Electro|Electro House|Electroclash|Euro House|Euro-Disco|Eurobeat|Eurodance|Experimental|Footwork|Freestyle|Future Jazz|Gabber|Garage House|Ghetto|Ghetto House|Glitch|Goa Trance|Grime|Halftime|Hands Up|Happy Hardcore|Hard House|Hard Techno|Hard Trance|Hardcore|Hardstyle|Hi NRG|Hip Hop|Hip-House|House|IDM|Illbient|Industrial|Italo House|Italo-Disco|Italodance|Jazzdance|Jersey Club|Juke|Jumpstyle|Jungle|Latin|Leftfield|Lo-Fi|Makina|Minimal|Minimal Techno|Modern Classical|Musique Concrète|Neofolk|New Age|New Beat|New Wave|Noise|Nu-Disco|Power Electronics|Progressive Breaks|Progressive House|Progressive Trance|Psy-Trance|Rhythmic Noise|Schranz|Sound Collage|Speed Garage|Speedcore|Synth-pop|Synthwave|Tech House|Tech Trance|Techno|Trance|Tribal|Tribal House|Trip Hop|Tropical House|UK Garage|Vaporwave|Witch House',
+  'Folk, World, & Country':'African|Andalusian Classical|Bhangra|Bluegrass|Cajun|Canzone Napoletana|Carnatic|Catalan Music|Celtic|Country|Fado|Flamenco|Folk|Gamelan|Gospel|Highlife|Hillbilly|Hindustani|Honky Tonk|Indian Classical|Jùjú|Klezmer|Laïkó|Mbalax|Mizrahi|Nordic|Népzene|Pacific|Persian Classical|Polka|Raï|Rebetiko|Romani|Sea Shanties|Soukous|Séga|Volksmusik|Western Swing|Zouk|Éntekhno',
+  'Funk / Soul':'Afrobeat|Boogie|Contemporary R&B|Disco|Free Funk|Funk|Go-Go|Gospel|Minneapolis Sound|Neo Soul|New Jack Swing|Northern Soul|P.Funk|Psychedelic|Rhythm & Blues|RnB/Swing|Soul|Swingbeat|UK Street Soul',
+  'Hip Hop':'Abstract|Bass Music|Beatbox|Boom Bap|Bounce|Britcore|Cloud Rap|Conscious|Crunk|Cut-up/DJ|DJ Battle Tool|Drill|Electro|G-Funk|Gangsta|Grime|Hardcore Hip-Hop|Horrorcore|Hyphy|Instrumental|Jazzy Hip-Hop|Miami Bass|Phonk|Pop Rap|Ragga HipHop|RnB/Swing|Screw|Thug Rap|Trap|Trip Hop|Turntablism',
+  Jazz:'Afro-Cuban Jazz|Afrobeat|Avant-garde Jazz|Big Band|Bop|Bossa Nova|Cape Jazz|Contemporary Jazz|Cool Jazz|Dixieland|Easy Listening|Free Improvisation|Free Jazz|Fusion|Gypsy Jazz|Hard Bop|Jazz-Funk|Jazz-Rock|Latin Jazz|Modal|Post Bop|Ragtime|Smooth Jazz|Soul-Jazz|Space-Age|Spiritual Jazz|Swing',
+  Latin:'Afro-Cuban|Axé|Bachata|Baião|Batucada|Beguine|Bolero|Bomba|Boogaloo|Bossanova|Cha-Cha|Champeta|Charanga|Choro|Compas|Corrido|Cubano|Cumbia|Danzon|Descarga|Forró|Guaguancó|Guajira|Guaracha|Joropo|Lambada|Latin Jazz|MPB|Mambo|Mariachi|Merengue|Música Criolla|Norteño|Nueva Cancion|Nueva Trova|Pachanga|Plena|Porro|Ranchera|Reggaeton|Rumba|Salsa|Samba|Samba-Canção|Son|Son Montuno|Tango|Tejano|Vallenato',
+  'Non-Music':'Audiobook|Comedy|Dialogue|Education|Field Recording|Health-Fitness|Interview|Monolog|Poetry|Political|Promotional|Radioplay|Religious|Sound Art|Speech|Spoken Word|Technical',
+  Pop:'Ballad|Barbershop|Bollywood|Break-In|Bubblegum|Chanson|City Pop|Enka|Europop|Indie Pop|J-pop|K-pop|Karaoke|Kayōkyoku|Levenslied|Light Music|Music Hall|Novelty|Parody|Schlager|Vocal',
+  Reggae:'Calypso|Dancehall|Dub|Dub Poetry|Junkanoo|Lovers Rock|Mento|Ragga|Reggae|Reggae-Pop|Rocksteady|Roots Reggae|Ska|Soca|Steel Band',
+  Rock:'AOR|Acid Rock|Alternative Rock|Arena Rock|Art Rock|Atmospheric Black Metal|Avantgarde|Beat|Black Metal|Blues Rock|Brit Pop|Classic Rock|Coldwave|Country Rock|Crust|Death Metal|Deathcore|Deathrock|Depressive Black Metal|Doo Wop|Doom Metal|Dream Pop|Emo|Ethereal|Experimental|Folk Metal|Folk Rock|Funeral Doom Metal|Funk Metal|Garage Rock|Glam|Goregrind|Goth Rock|Gothic Metal|Grindcore|Grunge|Hard Rock|Hardcore|Heavy Metal|Horror Rock|Indie Rock|Industrial|Krautrock|Lo-Fi|Lounge|Math Rock|Melodic Death Metal|Melodic Hardcore|Metalcore|Mod|Neofolk|New Wave|No Wave|Noise|Noisecore|Nu Metal|Oi|Parody|Pop Punk|Pop Rock|Pornogrind|Post Rock|Post-Hardcore|Post-Metal|Post-Punk|Power Metal|Power Pop|Power Violence|Prog Rock|Progressive Metal|Psychedelic Rock|Psychobilly|Pub Rock|Punk|Rock & Roll|Rockabilly|Shoegaze|Ska|Skiffle|Sludge Metal|Soft Rock|Southern Rock|Space Rock|Speed Metal|Stoner Rock|Surf|Symphonic Rock|Technical Death Metal|Thrash|Twist|Viking Metal|Yé-Yé',
+  'Stage & Screen':'Musical|Score|Soundtrack|Theme|Video Game Music',
+};
+for(const g in STYLES)STYLES[g]=STYLES[g].split('|');
+const GENRES=Object.keys(STYLES);
+// the genre filter is a list of picks: 'g:Rock' (the whole genre) or 's:Punk' (one style); a record passes if it has any of them
+const tagMatch=(t,sel)=>sel.some(x=>(x[0]==='g'?t.g:t.s).includes(x.slice(2)));
+console.assert(tagMatch({g:['Rock'],s:['Punk']},['s:Punk'])&&!tagMatch({g:['Rock'],s:[]},['g:Jazz','s:Punk'])&&tagMatch({g:['Jazz'],s:[]},['s:Punk','g:Jazz']),'tagMatch');
 // seek row: the 13 number-row keys by physical position, so any layout works, with or without Shift
 // (Czech: ; + ě š č ř ž ý á í é = ´   US: ` 1 2 3 4 5 6 7 8 9 0 - =). Dead keys like ´ still report their position.
 const ROW=['Backquote','Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9','Digit0','Minus','Equal'];
@@ -274,23 +314,28 @@ const rowLabels=chars=>{
 rowLabels(rowChars);
 // show the characters printed on this keyboard (Chrome/Edge can tell; others keep the US labels)
 navigator.keyboard?.getLayoutMap?.().then(m=>{const c=ROW.map(k=>m.get(k));if(c.every(Boolean))rowLabels(c)}).catch(()=>{});
-let view='rec',ki=-1,shown=null,lastGone=null; // ↑/↓ walk the records ('rec') or the kept list ('kept'); shown = the record on screen
-let items=[],queue=[],i=-1,page=0,pages=1,total=0,seen=0,loading=false,pumping=false,src=null,run=0,f={},kept=load('kept',[]);
+let view='rec',ki=-1,shown=null; // ↑/↓ walk the records ('rec') or the kept list ('kept'); shown = the record on screen
+let items=[],queue=[],i=-1,page=0,pages=1,total=0,seen=0,loading=false,pumping=false,src=null,run=0,f={},kept=[];
+// scenes: every list you dig keeps its own kept and removed records, filters and place. sc = the current one.
+// ghost = the kept record you unkept while walking the kept list: it stays (dotted) until you move on. trash = showing the removed list.
+let scenes=load('scenes',{}),sc=null,removed=[],ghost=null,trash=false,hist=[],redo=[],legacy=load('kept',null);
 const seenIds=new Set(),cache={},mcache={},vercache={},scache={};
 // answers worth keeping between visits: genres, "came out on vinyl", prices (6 h)
 function keeper(key,max){
   const o=load(key,{});let t;
   return{o,set(k,v){o[k]=v;clearTimeout(t);t=setTimeout(()=>{const ks=Object.keys(o);for(const x of ks.slice(0,Math.max(0,ks.length-max)))delete o[x];save(key,o)},2000)}};
 }
-const G=keeper('genres',20000),V=keeper('vinylOf',20000),PR=keeper('prices',5000);
+const G=keeper('tags',20000),V=keeper('vinylOf',20000),PR=keeper('prices',5000);
+try{localStorage.removeItem('genres')}catch{} // genres-only answers from before styles were kept
 // where you were: the record (by id) and track, for the same source, sort and filters
 let resume=null;
-const digKey=()=>JSON.stringify([src?.t,src?.id,f.sort,f.genre,f.min,f.max,f.vinyl,f.hasvinyl]);
-const savePos=()=>{if(view==='rec'&&items[i])save('pos',{k:digKey(),id:items[i].id,i,t:Math.max(cur,0)})};
+const digKey=()=>JSON.stringify([src?.t,src?.id,f.sort,f.genre?.length?f.genre:'',f.min,f.max,f.vinyl,f.hasvinyl]);
+const savePos=()=>{if(view==='rec'&&items[i]){const p={k:digKey(),id:items[i].id,i,t:Math.max(cur,0)};save('pos',p);if(sc)sc.pos=p}};
 $('seller').value=load('seller','');$('tok').value=load('tok','');
 // remembered as you type, not only when you press Dig
 $('seller').addEventListener('input',()=>{save('seller',$('seller').value);srcUI()});$('tok').addEventListener('input',()=>save('tok',$('tok').value.trim()));
-const prefs=load('prefs',{});for(const k of ['genre','min','max'])if(prefs[k]!=null)$(k).value=prefs[k];
+const prefs=load('prefs',{});for(const k of ['min','max'])if(prefs[k]!=null)$(k).value=prefs[k];
+let gsel=Array.isArray(prefs.genre)?prefs.genre:prefs.genre?['g:'+prefs.genre]:[],openG=null; // a single genre string is from before multiple picks
 if(prefs.vinyl!=null)$('vinyl').checked=prefs.vinyl;if(prefs.hasvinyl!=null)$('hasvinyl').checked=prefs.hasvinyl;
 const LAYOUT=['--lw','--kw','--ih','--tw','--kh'];
 const lay=load('layout',{});for(const v of LAYOUT)if(lay[v])root.style.setProperty(v,lay[v]);
@@ -321,7 +366,7 @@ async function api(path,prio=2,alive=null,tries=0){
 
 /* ---------- loading ---------- */
 async function more(){
-  if(loading||page>=pages)return;
+  if(!src||loading||page>=pages)return;
   loading=true;const my=run,S=SRC[src.t],[so,o]=(f.sort||'').split(':');
   try{
     if(src.id==='@me'&&!src.user)src.user=(await api('/oauth/identity')).username;
@@ -340,8 +385,8 @@ async function more(){
   finally{if(my===run)loading=false}
   pump();
 }
-const check=async(l,alive)=>(!f.genre||(await genresOf(l,alive)).includes(f.genre))&&(!(l.src&&f.hasvinyl)||await everVinyl(l,alive));
-const slow=()=>f.genre||(src?.t!=='seller'&&f.hasvinyl);
+const check=async(l,alive)=>(!f.genre.length||tagMatch(await tagsOf(l,alive),f.genre))&&(!(l.src&&f.hasvinyl)||await everVinyl(l,alive));
+const slow=()=>!!f.genre?.length||(src?.t!=='seller'&&f.hasvinyl);
 const ahead=()=>slow()?5:20;
 // Moves items from the loaded pages into the record list, checking genre / vinyl on the way. Keeps a few records ready ahead.
 async function pump(){
@@ -380,17 +425,18 @@ function status(){
 }
 // release details, shared by the filters and the player
 function details(id,prio=2,alive){
-  return (cache[id]??={p:api('/releases/'+id,prio,alive).then(d=>{G.set(id,d.genres||[]);return cache[id].v=d}).catch(e=>{delete cache[id];throw e})}).p;
+  return (cache[id]??={p:api('/releases/'+id,prio,alive).then(d=>{G.set(id,{g:d.genres||[],s:d.styles||[]});return cache[id].v=d}).catch(e=>{delete cache[id];throw e})}).p;
 }
 const masterOf=(m,prio=2,alive)=>mcache[m]??=api('/masters/'+m,prio,alive).catch(e=>{delete mcache[m];throw e});
 // a bare album has no release id yet: its main release stands in for videos and cover
 async function relId(l,prio){if(!l.release.id)l.release.id=(await masterOf(l.master,prio)).main_release;return l.release.id}
-async function genresOf(l,alive){
+// a record's genres and styles: {g:[...],s:[...]}
+async function tagsOf(l,alive){
   const r=l.release,k=r.id||'m'+l.master;
-  if(r.genres)return r.genres;
+  if(r.genres&&r.styles)return{g:r.genres,s:r.styles};
   if(G.o[k])return G.o[k];
-  const g=(r.id?(await details(r.id,2,alive)).genres:(await masterOf(l.master,2,alive)).genres)||[];
-  G.set(k,g);return g;
+  const d=r.id?await details(r.id,2,alive):await masterOf(l.master,2,alive),t={g:d.genres||[],s:d.styles||[]};
+  G.set(k,t);return t;
 }
 // pressings of an album, most-owned first (most likely to be for sale); vinyl ones only if asked
 function versionsOf(m,vinyl,prio=2,alive){
@@ -450,7 +496,7 @@ const title=l=>l.release.description||[l.release.artist,l.release.title].filter(
 const url=l=>!l.src?(l.uri||'https://www.discogs.com/sell/item/'+l.id)
   :l.master&&!l.own?`https://www.discogs.com/sell/list?master_id=${l.master}${f.vinyl?'&format=Vinyl':''}`:`https://www.discogs.com/sell/release/${l.release.id}`;
 const relUrl=l=>l.release.id?`https://www.discogs.com/release/${l.release.id}`:`https://www.discogs.com/master/${l.master}`;
-const isKept=l=>kept.some(k=>k.id===l.id);
+const isKept=l=>kept.some(k=>k.id===l.id&&k!==ghost);
 const rowHTML=(l,k)=>{const p=priceText(l);return `<div class="row" data-k="${k}" title="${esc(title(l))}"><span class="t nc">${isKept(l)?'* ':''}${esc(title(l))}</span><i class="lead"></i><span class="n${p?'':' dim'}">${esc(p||l.release.year||'')}</span></div>`};
 // append only: re-rendering thousands of rows on every load is what makes lists stutter
 function addRow(k){$('list').insertAdjacentHTML('beforeend',rowHTML(items[k],k))}
@@ -458,7 +504,7 @@ const renderList=()=>{$('list').innerHTML=items.map(rowHTML).join('');mark()};
 const count=()=>$('count').firstChild.textContent=`Records ${items.length}${page<pages||queue.length?'+':''} `;
 function mark(){
   for(const id of ['list','kept'])$(id).querySelector('.on')?.classList.remove('on');
-  const r=view==='rec'?$('list').children[i]:kept[ki]?.l===shown&&$('kept').children[ki];
+  const r=view==='rec'?$('list').children[i]:!trash&&kept[ki]?.l===shown&&$('kept').children[ki];
   if(r){r.classList.add('on');r.scrollIntoView({block:'nearest'})}
   $('rar').hidden=view!=='rec';$('kar').hidden=view!=='kept';
 }
@@ -478,10 +524,47 @@ $('cpy').onclick=()=>{
   const legacy=()=>{const a=Object.assign(document.createElement('textarea'),{value:t});a.style.cssText='position:fixed;opacity:0';document.body.append(a);a.select();const ok=document.execCommand('copy');a.remove();ok?done():msg('The browser blocked copying. Use CSV instead.',true)};
   navigator.clipboard?navigator.clipboard.writeText(t).then(done,legacy):legacy();
 };
+// the kept list, or with 🗑 the records kept and then removed (↺ keeps one again, Clear empties it)
 function renderKept(){
-  $('kn').textContent=kept.length;
-  $('kept').innerHTML=kept.length?kept.map((k,n)=>`<div class="row" data-n="${n}"><a class="go" href="${esc(k.uri)}" target="_blank" rel="noopener" title="Open on Discogs">↖</a><span class="t nc" title="${esc(k.d)}">${esc(k.d)}</span><i class="lead"></i><span class="n">${esc(k.p)}</span><button data-id="${esc(k.id)}" aria-label="Remove">✕</button></div>`).join(''):'<p class="empty">Press S to keep the current record.</p>';
+  const ks=trash?removed:kept;
+  $('kt').textContent=trash?'Removed':'Kept';$('kn').textContent=trash?removed.length:kept.length-(kept.includes(ghost)?1:0);
+  $('trash').classList.toggle('pri',trash);$('cpy').hidden=$('csv').hidden=trash;
+  $('kept').innerHTML=ks.length?ks.map((k,n)=>`<div class="row${k===ghost?' gone':''}" data-n="${n}"><a class="go" href="${esc(k.uri)}" target="_blank" rel="noopener" title="Open on Discogs">↖</a><span class="t nc" title="${esc(k.d)}">${esc(k.d)}</span><i class="lead"></i><span class="n">${esc(k.p)}</span>${trash?`<button data-back="${n}" title="Keep again" aria-label="Keep again">↺</button>`:`<button data-id="${esc(k.id)}" aria-label="Remove">✕</button>`}</div>`).join('')+(trash?'<button id="clr">Clear</button>':'')
+    :`<p class="empty">${trash?'Nothing removed.':'Press S to keep the current record.'}</p>`;
   mark();
+}
+// every change to the kept / removed lists goes through snap() first, so Ctrl+Z / Ctrl+Y (or Ctrl+Shift+Z) can step back and forth
+const snap=()=>{hist.push([kept.slice(),removed.slice(),ghost]);if(hist.length>200)hist.shift();redo=[]};
+function undo(back){
+  const from=back?hist:redo,to=back?redo:hist;if(!from.length)return;
+  to.push([kept.slice(),removed.slice(),ghost]);[kept,removed,ghost]=from.pop();
+  if(view==='kept'){const n=kept.findIndex(k=>k.l===shown);if(n>=0)ki=n}
+  saveKept();renderKept();renderList();if(shown)star(shown.id);
+}
+// the scene keeps the lists as they'll be once you move on: the ghost already counts as removed
+function saveKept(){
+  if(!sc)return;
+  sc.kept=kept.filter(k=>k!==ghost);sc.removed=ghost?[ghost,...removed.filter(r=>r.id!==ghost.id)]:removed;putScene();
+}
+// writes only the current scene over what's stored, so scenes changed in another open tab survive
+function putScene(){if(!sc)return;scenes=load('scenes',{});scenes[sc.k]=sc;save('scenes',scenes)}
+// you moved on from the record you unkept: it leaves the kept list. Returns where it was.
+function bury(){
+  const g=kept.indexOf(ghost);
+  if(g>=0){removed=[ghost,...removed.filter(r=>r.id!==ghost.id)];kept.splice(g,1)}
+  ghost=null;saveKept();renderKept();return g;
+}
+// switch to the scene of source s (made on first dig); the kept list from before scenes joins the first one opened
+function useScene(s){
+  const k=s.t+':'+s.id;if(sc?.k===k)return;
+  if(ghost)bury();
+  putScene();scenes=load('scenes',{});
+  sc=scenes[k]??={k,kept:[],removed:[]};
+  Object.assign(sc,{raw:$('seller').value.trim(),name:s.name,t:s.t});
+  if(legacy){sc.kept=[...sc.kept,...legacy.filter(x=>!sc.kept.some(y=>y.id===x.id))];legacy=null}
+  kept=sc.kept;removed=sc.removed;ki=-1;hist=[];redo=[];
+  putScene();try{localStorage.removeItem('kept')}catch{}
+  renderKept();
 }
 // kept rows carry the record itself (l); older ones only an id, so rebuild what it tells us (seller listings are fetched when played)
 const kl=k=>k.l||=/^[rm]\d+$/.test(k.id)?{id:k.id,src:true,master:k.id[0]==='m'?+k.id.slice(1):undefined,release:{id:k.id[0]==='r'?+k.id.slice(1):undefined,description:k.d}}
@@ -492,18 +575,20 @@ function star(id){
   if(shown&&String(shown.id)===String(id))$('kst').textContent=isKept(shown)?'★ Kept':'☆ Not kept';
 }
 function unkeep(id){
-  const n=kept.findIndex(k=>String(k.id)===String(id));if(n<0)return;
-  lastGone={k:kept[n],n};kept=kept.filter((_,x)=>x!==n);
-  if(view==='kept'&&n<=ki)ki--; // ↓ still goes to the record after it
-  save('kept',kept);renderKept();star(id);
+  const n=kept.findIndex(k=>String(k.id)===String(id));if(n<0||kept[n]===ghost)return;
+  snap();
+  if(view==='kept'&&n===ki)ghost=kept[n]; // the record on screen stays in place, dotted, so ↑ / ↓ go one step from it
+  else{removed=[kept[n],...removed.filter(r=>r.id!==kept[n].id)];kept=kept.filter((_,x)=>x!==n);if(view==='kept'&&n<ki)ki--}
+  saveKept();renderKept();star(id);
 }
 function keep(){
   const l=shown;if(!l)return;
   if(isKept(l))return unkeep(l.id);
-  if(lastGone?.k.l===l){ // S twice on a kept record: put it back where it was
-    kept.splice(lastGone.n,0,lastGone.k);if(view==='kept')ki=lastGone.n;
-  }else kept=[...kept,{id:l.id,uri:url(l),d:title(l),p:priceText(l),c:l.src?'':`${l.condition||''} / ${l.sleeve_condition||''}`,s:`${LABEL[src.t]}: ${src.name}`,at:new Date().toLocaleString(),l:slim(l)}];
-  save('kept',kept);renderKept();star(l.id);
+  snap();
+  if(ghost?.l===l)ghost=null; // S again before moving on: still kept
+  else kept=[...kept,{id:l.id,uri:url(l),d:title(l),p:priceText(l),c:l.src?'':`${l.condition||''} / ${l.sleeve_condition||''}`,s:`${LABEL[src.t]}: ${src.name}`,at:new Date().toLocaleString(),l:slim(l)}];
+  removed=removed.filter(r=>r.id!==l.id);
+  saveKept();renderKept();star(l.id);
 }
 
 /* ---------- the current record ---------- */
@@ -511,6 +596,7 @@ let dt;
 const at=()=>view==='kept'?ki:i,size=()=>view==='kept'?kept.length:items.length;
 function show(n,auto=false,track=0){
   if(n<0||n>=size())return;
+  if(ghost&&!(view==='kept'&&kept[n]===ghost)){const g=bury();if(view==='kept'&&g>=0&&n>g)n--}
   resume=null; // landed (or you moved yourself): stop hunting for the saved record
   if(view==='kept')ki=n;else i=n;
   shown=view==='kept'?kl(kept[ki]):items[i];
@@ -555,7 +641,7 @@ async function tracks(l,auto,track=0){
   try{
     if(l.legacy){
       const x=await api('/marketplace/listings/'+l.id,0).catch(()=>{throw new Error('No longer for sale, and kept before Seller dig saved its details. ↖ opens it on Discogs.')});
-      Object.assign(l,slim(x),{legacy:false});save('kept',kept);
+      Object.assign(l,slim(x),{legacy:false});saveKept();
       return shown===l&&show(at(),auto,track);
     }
     const d=await details(await relId(l,0),0);
@@ -576,15 +662,19 @@ async function tracks(l,auto,track=0){
 let yt=null,ready=false,want=null,cur=-1,vids=[],hq=load('hq',false);
 const note=t=>{$('note').textContent=t;$('note').hidden=!t};
 const live=()=>ready&&cur>=0;
+// seeking a video that hasn't started yet stalls YouTube for ~10 s and then plays from 0, so a jump made while loading waits for playback
+let pend=null;
+const started=()=>live()&&yt.getDuration()>0&&[1,2].includes(yt.getPlayerState());
+const jumpTo=p=>{if(!live())return;if(started())yt.seekTo(yt.getDuration()*p,true);else pend=p};
 function play(k){
   if(k<0||k>=vids.length)return;
-  cur=k;savePos();
+  cur=k;pend=null;savePos();
   for(const r of $('vids').children)r.classList.toggle('on',+r.dataset.k===k);
   $('vids').children[k]?.scrollIntoView({block:'nearest'});
   note('');$('box').classList.remove('idle');
   if(ready)yt.loadVideoById(vids[k].id);else want=vids[k].id;
 }
-function stop(){want=null;cur=-1;if(ready)yt.stopVideo();$('box').classList.add('idle');$('fill').style.transform='scaleX(0)';$('tnow').textContent=$('tdur').textContent='00:00'}
+function stop(){want=null;cur=-1;pend=null;if(ready)yt.stopVideo();$('box').classList.add('idle');$('fill').style.transform='scaleX(0)';$('tnow').textContent=$('tdur').textContent='00:00'}
 // end of a track: next track, after the last one the next record
 const next=()=>cur+1<vids.length?play(cur+1):at()+1<size()?show(at()+1,true):(stop(),note(view==='kept'?'End of the kept list.':'End of the loaded records.'));
 // YouTube picks quality from the player's size, so it plays at 256×144 (144p) and is scaled up. Q switches to full size.
@@ -609,6 +699,7 @@ window.onYouTubeIframeAPIReady=()=>{
       onReady:()=>{ready=true;fit();if(want){yt.loadVideoById(want);want=null}},
       onStateChange:e=>{
         if(e.data===1)try{yt.unloadModule('captions');yt.unloadModule('cc')}catch{} // captions off even if YouTube remembers them on
+        if(e.data===1&&pend!=null&&cur>=0){const p=pend;pend=null;yt.seekTo(yt.getDuration()*p,true)}
         if(e.data===0&&cur>=0)next();
         stateText();
       },
@@ -625,11 +716,11 @@ const clock=setInterval(()=>{
   const t=yt.getCurrentTime?.()||0,d=yt.getDuration?.()||0;
   $('fill').style.transform=`scaleX(${d?Math.min(1,t/d):0})`;$('tnow').textContent=tm(t);$('tdur').textContent=tm(d);
 },250);
-$('track').onclick=e=>{if(!live())return;const r=$('track').getBoundingClientRect();yt.seekTo(yt.getDuration()*(e.clientX-r.left)/r.width,true)};
+$('track').onclick=e=>{const r=$('track').getBoundingClientRect();jumpTo((e.clientX-r.left)/r.width)};
 $('cover').onclick=()=>act('toggle');
 
 /* ---------- keys ---------- */
-const seek=d=>{if(live())yt.seekTo(Math.max(0,yt.getCurrentTime()+d),true)};
+const seek=d=>{if(started())yt.seekTo(Math.max(0,yt.getCurrentTime()+d),true)};
 const A={
   down:()=>show(at()+1),up:()=>show(at()-1),
   back5:()=>seek(-5),fwd5:()=>seek(5),
@@ -640,7 +731,7 @@ const A={
   mute:()=>{if(ready){yt.isMuted()?yt.unMute():yt.mute();setTimeout(stateText,60)}},
   quality:()=>{hq=!hq;save('hq',hq);fit();$('qd').textContent=hq?'Full':'144p'},
 };
-for(let d=0;d<ROW.length;d++)A['j'+d]=()=>{if(live())yt.seekTo(yt.getDuration()*d/ROW.length,true)};
+for(let d=0;d<ROW.length;d++)A['j'+d]=()=>jumpTo(d/ROW.length);
 const KEY={ArrowDown:'down',ArrowUp:'up',ArrowLeft:'ptrack',ArrowRight:'ntrack',j:'back5',l:'fwd5',k:'toggle',' ':'toggle',s:'keep',o:'open',m:'mute',q:'quality'};
 const STRIP=[['↑','up','Prev','Previous record'],['↓','down','Next','Next record'],['←','ptrack','Track−','Previous track'],['→','ntrack','Track+','Next track'],
   ['J','back5','−5s','Back 5 seconds'],['L','fwd5','+5s','Forward 5 seconds'],['K','toggle','Play','Play / pause (K or Space)'],
@@ -658,13 +749,15 @@ $('keys').addEventListener('mousedown',e=>e.preventDefault()); // keep focus whe
 $('keys').onclick=e=>{const b=e.target.closest('[data-a]');if(b)act(b.dataset.a)};
 document.addEventListener('keydown',e=>{
   const t=e.target;
+  if(e.key==='Escape'&&pops.some(p=>!p.box.hidden))return shut();
   if(t.closest?.('input:not([type=checkbox]),select,textarea')){
     if(e.key==='Escape')t.blur();
     if(e.key==='Enter'&&t.tagName==='INPUT'){if(t.id==='seller'||t.id==='tok')$('go').click();t.blur()}
     return;
   }
-  if(e.ctrlKey||e.metaKey||e.altKey)return;
   if($('guide').open)return;
+  if((e.ctrlKey||e.metaKey)&&!e.altKey&&/^[zy]$/i.test(e.key)){e.preventDefault();return undo(e.key.toLowerCase()==='z'&&!e.shiftKey)}
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
   const r=ROW.indexOf(e.code),a=r>=0?'j'+r:KEY[e.key.length===1?e.key.toLowerCase():e.key];
   if(!a)return;
   e.preventDefault();act(a);
@@ -675,7 +768,7 @@ window.addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement?.ta
 /* ---------- the loaded list, saved so reopening the page is instant ---------- */
 const slim=l=>({id:l.id,uri:l.uri,condition:l.condition,sleeve_condition:l.sleeve_condition,comments:l.comments,price:l.price&&{value:l.price.value,currency:l.price.currency},
   master:l.master,own:l.own,note:l.note,src:l.src,med:l.med,
-  release:{id:l.release.id,description:l.release.description,artist:l.release.artist,title:l.release.title,format:l.release.format,thumbnail:l.release.thumbnail,year:l.release.year,catalog_number:l.release.catalog_number,genres:l.release.genres}});
+  release:{id:l.release.id,description:l.release.description,artist:l.release.artist,title:l.release.title,format:l.release.format,thumbnail:l.release.thumbnail,year:l.release.year,catalog_number:l.release.catalog_number,genres:l.release.genres,styles:l.release.styles}});
 let listT;
 const saveListSoon=()=>{clearTimeout(listT);listT=setTimeout(saveList,1500)};
 function saveList(){
@@ -685,7 +778,7 @@ function saveList(){
     localStorage.setItem('list',JSON.stringify({k:digKey(),at:Date.now(),page,pages,total,seen,items:items.map(slim),queue:queue.map(slim)}));
   }catch{try{localStorage.removeItem('list')}catch{}}
 }
-addEventListener('pagehide',saveList);
+addEventListener('pagehide',()=>{saveList();putScene()});
 // rebuild the list from the saved copy and land on your record at once; then check with Discogs in the background
 function restore(sv){
   items=sv.items;queue=sv.queue||[];page=sv.page;pages=sv.pages;total=sv.total;seen=sv.seen||0;
@@ -741,8 +834,9 @@ function dig(from){
   src=parseSource($('seller').value);
   if(!src)return msg('Type a seller name, or paste a Discogs link: seller, artist, label, album (master), list, wantlist, collection or search.',true);
   if(!$('tok').value.trim())return openGuide();
-  f={sort:$('sort').value,genre:$('genre').value,min:$('min').value,max:$('max').value,vinyl:$('vinyl').checked,hasvinyl:$('hasvinyl').checked};
+  f={sort:$('sort').value,genre:[...gsel],min:$('min').value,max:$('max').value,vinyl:$('vinyl').checked,hasvinyl:$('hasvinyl').checked};
   save('seller',$('seller').value);save('tok',$('tok').value.trim());save('prefs',{...prefs,...f});save('sort:'+src.t,f.sort);
+  useScene(src);Object.assign(sc,{f,at:Date.now()});putScene();
   run++;items=[];queue=[];seenIds.clear();i=-1;view='rec';shown=null;page=0;pages=1;total=0;seen=0;loading=pumping=false;vids=[];
   $('list').innerHTML='';$('vids').innerHTML='';$('meta').innerHTML='<p class="dim">Loading…</p>';stop();note('');count();
   resume=from?.k===digKey()?from:null;
@@ -753,14 +847,89 @@ function dig(from){
 }
 $('go').onclick=()=>dig();
 // changing a filter or the sort reloads from the start; filters never touch the kept list
-for(const k of ['sort','genre','min','max','vinyl','hasvinyl'])$(k).addEventListener('change',e=>{e.target.blur();if(src)$('go').click()});
+for(const k of ['sort','min','max','vinyl','hasvinyl'])$(k).addEventListener('change',e=>{e.target.blur();if(src)$('go').click()});
 $('list').onclick=e=>{const r=e.target.closest('[data-k]');if(r){view='rec';show(+r.dataset.k)}};
 $('vids').onclick=e=>{const r=e.target.closest('[data-k]');if(r)play(+r.dataset.k)};
 // ✕ removes, ↖ opens on Discogs, the rest of the row plays it here and ↑/↓ then walk the kept list
 $('kept').onclick=e=>{
-  const b=e.target.closest('button');if(b)return unkeep(b.dataset.id);
-  const r=!e.target.closest('a')&&e.target.closest('[data-n]');if(r){view='kept';show(+r.dataset.n)}
+  const b=e.target.closest('button');
+  if(b?.id==='clr'){snap();removed=[];saveKept();return renderKept()}
+  if(b&&'back' in b.dataset){
+    const x=removed[+b.dataset.back];snap();removed=removed.filter(r=>r!==x);if(!kept.some(k=>k.id===x.id))kept=[...kept,x];
+    saveKept();renderKept();return star(x.id);
+  }
+  if(b)return unkeep(b.dataset.id);
+  const r=!trash&&!e.target.closest('a')&&e.target.closest('[data-n]');if(r){view='kept';show(+r.dataset.n)}
 };
+$('trash').onclick=()=>{trash=!trash;renderKept()};
+
+/* ---------- menus: lists you dug before, genres ---------- */
+// a button toggles its menu; a click outside it, or Esc, closes it
+const pops=[];
+function popup(btn,box,onOpen,onClose){
+  pops.push({btn,box,onClose});
+  btn.addEventListener('click',()=>{if(box.hidden){shut();box.hidden=false;onOpen();btn.setAttribute('aria-expanded','true')}else shut(box)});
+}
+function shut(box){for(const p of pops)if(!p.box.hidden&&(!box||p.box===box)){p.box.hidden=true;p.btn.setAttribute('aria-expanded','false');p.onClose?.()}}
+document.addEventListener('pointerdown',e=>{for(const p of pops)if(!p.box.hidden&&!p.box.contains(e.target)&&!p.btn.contains(e.target))shut(p.box)});
+
+// earlier lists: picking one brings back its kept list, filters and place; ✕ forgets it
+function renderHist(){
+  if(sc)putScene();else scenes=load('scenes',{}); // picks up lists dug in another tab
+  const ss=Object.values(scenes).filter(s=>s.at).sort((a,b)=>b.at-a.at);
+  $('hpop').innerHTML=ss.length?ss.map(s=>`<div class="row${s===sc?' on':''}" data-key="${esc(s.k)}"><span class="t nc" title="${esc(s.raw)}">${esc(LABEL[s.t]+': '+s.name)}</span><i class="lead"></i><span class="n">${s.kept.length} kept</span>${s===sc?'':`<button data-del="${esc(s.k)}" aria-label="Forget this list" title="Forget this list">✕</button>`}</div>`).join(''):'<p class="empty">Lists you dig show up here.</p>';
+}
+popup($('hist'),$('hpop'),renderHist);
+$('hpop').onclick=e=>{
+  const d=e.target.closest('[data-del]');
+  if(d){
+    const s=scenes[d.dataset.del];
+    if(s.kept.length&&!confirm(`Forget ${LABEL[s.t]}: ${s.name}? Its ${s.kept.length} kept record${s.kept.length===1?'':'s'} go too.`))return;
+    const all=load('scenes',{});delete all[s.k];save('scenes',all);scenes=all;putScene();return renderHist();
+  }
+  const r=e.target.closest('[data-key]');if(!r)return;
+  const s=scenes[r.dataset.key];shut();
+  if(s===sc&&src)return;
+  $('seller').value=s.raw;save('seller',s.raw);srcUI();
+  const v=s.f;
+  if(v){
+    if([...$('sort').options].some(o=>o.value===v.sort))$('sort').value=v.sort;
+    $('min').value=v.min;$('max').value=v.max;$('vinyl').checked=v.vinyl;$('hasvinyl').checked=v.hasvinyl;gsel=[...v.genre||[]];genreUI();
+  }
+  dig(s.pos);
+};
+
+// genres: tick any number; › opens that genre's styles. Ticking a style unticks its genre, ticking a genre unticks its styles.
+function genreUI(){
+  $('genre').textContent=$('genre').title=gsel.length?gsel.map(x=>x.slice(2)).join(', '):'Any genre';
+  if($('gpop').hidden)return;
+  $('gcol').innerHTML='<div class="row" data-any><span class="t">Any genre</span></div>'+GENRES.map(g=>{
+    const n=STYLES[g].filter(s=>gsel.includes('s:'+s)).length;
+    return `<div class="row"><label><input type="checkbox" value="g:${esc(g)}"${gsel.includes('g:'+g)?' checked':''}>${esc(g)}${n?` <span class="dim">+${n}</span>`:''}</label><button data-sub="${esc(g)}"${openG===g?' class="pri"':''} aria-label="${esc(g)} styles" title="Styles">›</button></div>`}).join('');
+  $('scol').hidden=!openG;
+  if(openG)$('scol').innerHTML=`<h3>${esc(openG)}</h3>`+STYLES[openG].map(s=>`<div class="row"><label><input type="checkbox" value="s:${esc(s)}"${gsel.includes('s:'+s)?' checked':''}>${esc(s)}</label></div>`).join('');
+}
+// the list reloads once, when the menu closes, not on every tick
+popup($('genre'),$('gpop'),genreUI,()=>{
+  genreUI();
+  if(JSON.stringify(gsel)===JSON.stringify(f.genre||[]))return;
+  if(src)$('go').click();else save('prefs',{...prefs,genre:gsel});
+});
+$('gpop').addEventListener('change',e=>{
+  const v=e.target.value,name=v.slice(2);
+  gsel=gsel.filter(x=>x!==v);
+  if(e.target.checked){
+    if(v[0]==='g')gsel=gsel.filter(x=>x[0]==='g'||!STYLES[name].includes(x.slice(2)));
+    else gsel=gsel.filter(x=>x!=='g:'+openG);
+    gsel.push(v);
+  }
+  genreUI();
+});
+$('gpop').addEventListener('click',e=>{
+  const s=e.target.closest('[data-sub]');if(s){openG=openG===s.dataset.sub?null:s.dataset.sub;return genreUI()}
+  if(e.target.closest('[data-any]')){gsel=[];genreUI()}
+});
+genreUI();
 
 /* ---------- movable dividers ---------- */
 for(const s of document.querySelectorAll('.split')){
@@ -774,7 +943,8 @@ for(const s of document.querySelectorAll('.split')){
 }
 function saveLayout(){const o={};for(const v of LAYOUT){const x=root.style.getPropertyValue(v);if(x)o[v]=x}save('layout',o)}
 
-count();renderKept();srcUI();
+count();srcUI();
+{const s=parseSource($('seller').value);if(s)useScene(s);else renderKept()}
 /* ---------- token guide ---------- */
 const hasTok=()=>!!$('tok').value.trim();
 function tokUI(){

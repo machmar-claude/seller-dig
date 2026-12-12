@@ -21,7 +21,7 @@ Type a seller name, or paste any of these Discogs links into the box:
 
 For everything except seller stock, the price is the **median asking price across the album's pressings**: the Discogs API gives each pressing's lowest price, not every listing, so it takes the median of the lowest prices of the 8 most-owned pressings that are for sale. With **Vinyl** ticked only vinyl pressings count. `-- EUR` means nobody is selling it. **Has vinyl** hides releases that never came out on vinyl.
 
-Everything runs in your browser. You need a free Discogs personal access token: press **Get token** on the page for a step-by-step guide with screenshots. The token, your filters, your kept list and where you left off (record and track) are stored only in your browser's local storage on this site; reopening the page picks up at the same record. The loaded list is saved too, so reopening is instant; it then re-checks with Discogs in the background and removes records that have sold since (lists over 4000 records aren't saved and reload the normal way). **Dig** always starts a fresh list.
+Everything runs in your browser. You need a free Discogs personal access token: press **Get token** on the page for a step-by-step guide with screenshots. The token, your filters, your kept lists and where you left off (record and track) are stored only in your browser's local storage on this site; reopening the page picks up at the same record. The loaded list is saved too, so reopening is instant; it then re-checks with Discogs in the background and removes records that have sold since (lists over 4000 records aren't saved and reload the normal way). **Dig** always starts a fresh list.
 
 ## Keys
 
@@ -37,4 +37,8 @@ Everything runs in your browser. You need a free Discogs personal access token: 
 | M | mute |
 | Q | 144p / full quality |
 
-In the Kept list, ↖ opens a record on Discogs. Click anywhere else on a row to play it here: ↑ / ↓ then walk the kept list instead of the records, until you click a record in the records list.
+In the Kept list, ↖ opens a record on Discogs. Click anywhere else on a row to play it here: ↑ / ↓ then walk the kept list instead of the records, until you click a record in the records list. While you walk it, S unkeeps the record on screen: its row turns dotted and stays put until you move on (S again keeps it). 🗑 shows the records you kept and then removed: ↺ keeps one again, Clear empties the list.
+
+**Genre** takes any number of genres; › next to a genre opens its styles.
+
+**▾** next to the link box lists what you dug before. Each list keeps its own kept records, filters and place: pick one to go back to it, ✕ forgets it.
