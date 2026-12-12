@@ -87,7 +87,6 @@ h2{font:inherit;font-size:26px;line-height:1.05;margin:1px 0 3px}
 #ticks span{position:absolute;top:16px;transform:translateX(-50%);font-size:15px;color:var(--dim)}
 #right{display:grid;grid-template-rows:auto auto minmax(0,1fr) 6px var(--kh);padding:8px 0}
 #filters{display:flex;gap:6px;align-items:center;padding:0 12px 8px;margin-bottom:8px;border-bottom:1px solid var(--faint);white-space:nowrap}
-#filters select{flex:1 1 0;width:0;padding:1px 2px}
 #min,#max{width:3.2em;flex:none;padding:1px 4px;appearance:textfield}
 #min::-webkit-inner-spin-button,#max::-webkit-inner-spin-button{-webkit-appearance:none}
 #filters label{flex:none;display:flex;gap:4px;align-items:center}
@@ -101,10 +100,12 @@ h2{font:inherit;font-size:26px;line-height:1.05;margin:1px 0 3px}
 #keptbox{display:grid;grid-template-rows:auto minmax(0,1fr);padding-top:6px}
 #kept .go{text-decoration:none;flex:none}#kept .go:hover{text-shadow:var(--glow)}
 #kept button{min-height:20px;padding:0 5px;border:0}
+#kept #clr{border:1px solid var(--amb);padding:0 12px}#kept #clr:hover{background:var(--amb);color:var(--ink);text-shadow:none}
 .empty{padding:4px 6px;color:var(--dim)}
 /* unkept in the kept list: square-dot outline and dotted text instead of the filled bar, until you move on */
 #kept .row.gone{color:var(--amb);text-shadow:var(--glow);background:linear-gradient(90deg,var(--amb) 50%,transparent 0) 0 0/4px 2px repeat-x,linear-gradient(90deg,var(--amb) 50%,transparent 0) 0 100%/4px 2px repeat-x,linear-gradient(var(--amb) 50%,transparent 0) 0 0/2px 4px repeat-y,linear-gradient(var(--amb) 50%,transparent 0) 100% 0/2px 4px repeat-y}
-#kept .row.gone :is(.t,.n){color:transparent;text-shadow:none;background:conic-gradient(at 2px 2px,transparent 75%,var(--amb) 0) 0 0/3px 3px;-webkit-background-clip:text;background-clip:text}
+/* the text in a checkerboard: every other 2px square (the size of the outline's dots) punched out */
+#kept .row.gone :is(.t,.n){color:transparent;text-shadow:none;background:repeating-conic-gradient(var(--amb) 0 25%,transparent 0 50%) 0 0/4px 4px;-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 0 3px rgba(255,140,30,.5))}
 #kept .row.gone .lead{border-color:var(--dim)}
 #clr{position:sticky;bottom:4px;display:block;margin:6px auto 2px;background:var(--bg)}
 /* small menus: earlier lists, genres */
@@ -114,7 +115,9 @@ h2{font:inherit;font-size:26px;line-height:1.05;margin:1px 0 3px}
 #top,#filters{position:relative}
 #hist{flex:none;padding:1px 4px}
 #hpop{left:12px;width:min(40em,calc(100% - 24px));overflow:auto}
-#genre{flex:1 1 0;width:0;overflow:hidden;text-overflow:ellipsis;text-align:left;padding:1px 4px}
+#genre,#sortb{flex:1 1 0;width:0;overflow:hidden;text-overflow:ellipsis;text-align:left;padding:1px 4px}
+#sortb:disabled{cursor:default;color:var(--dim);border-color:var(--faint)}#sortb:disabled:hover{background:none}
+#spop{width:max-content}
 #gpop{display:flex;gap:4px}
 #gcol,#scol{flex:none;overflow:auto}#gcol{width:max-content}
 input[type=checkbox]:indeterminate{background:var(--amb);box-shadow:inset 0 0 0 4px var(--bg),var(--glow)} /* some styles of a genre: a smaller lit square */
@@ -169,7 +172,8 @@ input[type=checkbox]:indeterminate{background:var(--amb);box-shadow:inset 0 0 0 
 <div class="split" data-v="--lw" data-ax="x" title="Drag to resize, double-click to reset"></div>
 <aside id="right">
   <div id="filters">
-    <select id="sort" aria-label="Sort"><option value="listed:desc">Newest</option><option value="price:asc">Cheapest</option><option value="price:desc">Priciest</option><option value="artist:asc">Artist A–Z</option><option value="label:asc">Label A–Z</option></select>
+    <button id="sortb" aria-label="Sort" aria-haspopup="true"></button><div id="spop" class="pop" hidden></div>
+    <select id="sort" aria-label="Sort" hidden><option value="listed:desc">Newest</option><option value="price:asc">Cheapest</option><option value="price:desc">Priciest</option><option value="artist:asc">Artist A–Z</option><option value="label:asc">Label A–Z</option></select>
     <button id="genre" aria-label="Genres and styles" aria-haspopup="true">Any genre</button>
     <span id="pricef"><input id="min" type="number" min="0" step="any" placeholder="min" aria-label="Minimum price"><span class="dim">–</span><input id="max" type="number" min="0" step="any" placeholder="max" aria-label="Maximum price"></span>
     <label><input type="checkbox" id="vinyl" checked> Vinyl</label>
@@ -828,7 +832,7 @@ function srcUI(){
     $('sort').innerHTML=opts.map(([v,n])=>`<option value="${v}">${n}</option>`).join('');
     $('sort').value=opts.some(o=>o[0]===want)?want:opts[0][0];$('sort').dataset.t=t;
   }
-  $('sort').disabled=opts.length<2;
+  $('sort').disabled=opts.length<2;sortUI();
   $('pricef').hidden=t!=='seller';$('hvl').hidden=t==='seller';
   $('vinyl').parentElement.title=t==='seller'?'Only vinyl listings':'Price from vinyl pressings only';
 }
@@ -903,6 +907,17 @@ $('hpop').onclick=e=>{
   dig(s.pos);
 };
 
+// sort: a menu over the hidden <select>, which keeps the value the rest of the page reads
+function sortUI(){$('sortb').textContent=$('sort').selectedOptions[0]?.text||'';$('sortb').disabled=$('sort').disabled}
+popup($('sortb'),$('spop'),()=>{
+  $('spop').style.left=$('sortb').offsetLeft+'px';
+  $('spop').innerHTML=[...$('sort').options].map(o=>`<div class="row${o.selected?' on':''}" data-v="${esc(o.value)}"><span class="t">${esc(o.text)}</span></div>`).join('');
+});
+$('spop').onclick=e=>{
+  const r=e.target.closest('[data-v]');if(!r)return;
+  shut();if(r.dataset.v===$('sort').value)return;
+  $('sort').value=r.dataset.v;sortUI();$('sort').dispatchEvent(new Event('change'));
+};
 // genres: tick any number; › opens that genre's styles. A whole genre shows all its styles ticked; some of them = a half-lit genre box.
 function genreUI(){
   $('genre').textContent=$('genre').title=gsel.length?gsel.map(x=>x.slice(2)).join(', '):'Any genre';
