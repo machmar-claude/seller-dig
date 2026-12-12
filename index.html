@@ -115,8 +115,8 @@ h2{font:inherit;font-size:26px;line-height:1.05;margin:1px 0 3px}
 #hist{flex:none;padding:1px 4px}
 #hpop{left:12px;width:min(40em,calc(100% - 24px));overflow:auto}
 #genre{flex:1 1 0;width:0;overflow:hidden;text-overflow:ellipsis;text-align:left;padding:1px 4px}
-#gpop{width:15em;display:flex;gap:4px}#gpop.wide{width:22.5em}
-#gcol,#scol{flex:1 1 0;overflow:auto}
+#gpop{display:flex;gap:4px}
+#gcol,#scol{flex:none;overflow:auto}#gcol{width:max-content}
 input[type=checkbox]:indeterminate{background:var(--amb);box-shadow:inset 0 0 0 4px var(--bg),var(--glow)} /* some styles of a genre: a smaller lit square */
 #gpop label{flex:1;display:flex;gap:6px;align-items:center;cursor:pointer;overflow:hidden}
 #scol h3{padding:0 6px}
@@ -916,11 +916,11 @@ function genreUI(){
   if(openG)$('scol').innerHTML=`<h3>${esc(openG)}</h3>`+STYLES[openG].map(s=>`<div class="row"><label title="${esc(s)}"><input type="checkbox" value="s:${esc(s)}"${whole||gsel.includes('s:'+s)?' checked':''}><span class="t">${esc(s)}</span></label></div>`).join('');
   placeG();
 }
-// narrow with just the genres; › widens it 1.5×, half a genre column to the left, and the styles take the right part
+// the genre column is as wide as its names; › adds a styles column just as wide and shifts the genres half a column left
 function placeG(){
-  const p=$('gpop'),fr=$('filters').getBoundingClientRect();
-  p.classList.toggle('wide',!!openG);
-  const x=$('genre').offsetLeft-(openG?p.offsetWidth/3:0);
+  const p=$('gpop'),fr=$('filters').getBoundingClientRect(),w=$('gcol').offsetWidth;
+  $('scol').style.width=w+'px';
+  const x=$('genre').offsetLeft-(openG?w/2:0);
   p.style.left=Math.max(4-fr.left,Math.min(x,innerWidth-fr.left-p.offsetWidth-4))+'px'; // stays on screen
 }
 // closing always folds the styles away; the list reloads once, then, not on every tick
