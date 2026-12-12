@@ -22,6 +22,10 @@ button,input,select{font:inherit;color:inherit;text-shadow:inherit;background:tr
 button,select{text-transform:inherit;cursor:pointer}
 select option{background:#0e0d19}
 button:hover{background:var(--faint)}
+/* checkboxes: an amber square; ticked = a lit square inside it */
+input[type=checkbox]{appearance:none;flex:none;width:15px;height:15px;min-height:0;padding:0;margin:0;border:1px solid var(--amb);cursor:pointer;box-shadow:var(--glow)}
+input[type=checkbox]:hover{background:var(--faint)}
+input[type=checkbox]:checked{background:var(--amb);box-shadow:inset 0 0 0 2px var(--bg),var(--glow)}
 :focus-visible{outline:1px solid var(--amb);outline-offset:1px}
 a{color:inherit}
 p{margin:0}
@@ -114,7 +118,6 @@ h2{font:inherit;font-size:26px;line-height:1.05;margin:1px 0 3px}
 #gpop{left:12px;right:12px;display:flex;gap:4px}
 #gcol,#scol{flex:1;overflow:auto}
 #gpop label{flex:1;display:flex;gap:6px;align-items:center;cursor:pointer;overflow:hidden}
-#gpop input{min-height:0;flex:none;margin:0}
 #scol h3{padding:0 6px}
 .pri{background:var(--amb);color:var(--ink);text-shadow:none;border-color:var(--amb)}
 #gettok{flex:none}
