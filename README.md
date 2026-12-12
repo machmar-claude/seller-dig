@@ -37,7 +37,7 @@ Everything runs in your browser. You need a free Discogs personal access token: 
 | M | mute |
 | Q | 144p / full quality |
 
-In the Kept list, ↖ opens a record on Discogs. Click anywhere else on a row to play it here: ↑ / ↓ then walk the kept list instead of the records, until you click a record in the records list. While you walk it, S unkeeps the record on screen: its row turns dotted and stays put until you move on (S again keeps it). 🗑 shows the records you kept and then removed: ↺ keeps one again, Clear empties the list.
+In the Kept list, ↖ opens a record on Discogs. Click anywhere else on a row to play it here: ↑ / ↓ then walk the kept list instead of the records, until you click a record in the records list. While you walk it, S unkeeps the record on screen: its row turns dotted and stays put until you move on (S again keeps it). 🗑 shows the records you kept and then removed, and ↑ / ↓ then walk that list instead (S there keeps a record again): ↺ keeps one again, Clear empties the list.
 
 **Genre** takes any number of genres; › next to a genre opens its styles.
 

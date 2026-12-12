@@ -504,7 +504,7 @@ const title=l=>l.release.description||[l.release.artist,l.release.title].filter(
 const url=l=>!l.src?(l.uri||'https://www.discogs.com/sell/item/'+l.id)
   :l.master&&!l.own?`https://www.discogs.com/sell/list?master_id=${l.master}${f.vinyl?'&format=Vinyl':''}`:`https://www.discogs.com/sell/release/${l.release.id}`;
 const relUrl=l=>l.release.id?`https://www.discogs.com/release/${l.release.id}`:`https://www.discogs.com/master/${l.master}`;
-const isKept=l=>kept.some(k=>k.id===l.id&&k!==ghost);
+const isKept=l=>kept.some(k=>k.id===l.id)!==(ghost?.id===l.id); // the ghost counts as already flipped
 const rowHTML=(l,k)=>{const p=priceText(l);return `<div class="row" data-k="${k}" title="${esc(title(l))}"><span class="t nc">${isKept(l)?'* ':''}${esc(title(l))}</span><i class="lead"></i><span class="n${p?'':' dim'}">${esc(p||l.release.year||'')}</span></div>`};
 // append only: re-rendering thousands of rows on every load is what makes lists stutter
 function addRow(k){$('list').insertAdjacentHTML('beforeend',rowHTML(items[k],k))}
@@ -512,7 +512,7 @@ const renderList=()=>{$('list').innerHTML=items.map(rowHTML).join('');mark()};
 const count=()=>$('count').firstChild.textContent=`Records ${items.length}${page<pages||queue.length?'+':''} `;
 function mark(){
   for(const id of ['list','kept'])$(id).querySelector('.on')?.classList.remove('on');
-  const r=view==='rec'?$('list').children[i]:!trash&&kept[ki]?.l===shown&&$('kept').children[ki];
+  const r=view==='rec'?$('list').children[i]:klist()[ki]?.l===shown&&$('kept').children[ki];
   if(r){r.classList.add('on');r.scrollIntoView({block:'nearest'})}
   $('rar').hidden=view!=='rec';$('kar').hidden=view!=='kept';
 }
@@ -535,32 +535,36 @@ $('cpy').onclick=()=>{
 // the kept list, or with 🗑 the records kept and then removed (↺ keeps one again, Clear empties it)
 function renderKept(){
   const ks=trash?removed:kept;
-  $('kt').textContent=trash?'Removed':'Kept';$('kn').textContent=trash?removed.length:kept.length-(kept.includes(ghost)?1:0);
+  $('kt').textContent=trash?'Removed':'Kept';$('kn').textContent=settled()[trash?1:0].length;
   $('trash').classList.toggle('pri',trash);$('cpy').hidden=$('csv').hidden=trash;
   $('kept').innerHTML=ks.length?ks.map((k,n)=>`<div class="row${k===ghost?' gone':''}" data-n="${n}"><a class="go" href="${esc(k.uri)}" target="_blank" rel="noopener" title="Open on Discogs">↖</a><span class="t nc" title="${esc(k.d)}">${esc(k.d)}</span><i class="lead"></i><span class="n">${esc(k.p)}</span>${trash?`<button data-back="${n}" title="Keep again" aria-label="Keep again">↺</button>`:`<button data-id="${esc(k.id)}" aria-label="Remove">✕</button>`}</div>`).join('')+(trash?'<button id="clr">Clear</button>':'')
     :`<p class="empty">${trash?'Nothing removed.':'Press S to keep the current record.'}</p>`;
   mark();
 }
+// ↑ / ↓ in the kept view walk whichever list is showing: kept, or with 🗑 the removed one
+const klist=()=>trash?removed:kept;
 // every change to the kept / removed lists goes through snap() first, so Ctrl+Z / Ctrl+Y (or Ctrl+Shift+Z) can step back and forth
 const snap=()=>{hist.push([kept.slice(),removed.slice(),ghost]);if(hist.length>200)hist.shift();redo=[]};
 function undo(back){
   const from=back?hist:redo,to=back?redo:hist;if(!from.length)return;
   to.push([kept.slice(),removed.slice(),ghost]);[kept,removed,ghost]=from.pop();
-  if(view==='kept'){const n=kept.findIndex(k=>k.l===shown);if(n>=0)ki=n}
+  if(view==='kept'){const n=klist().findIndex(k=>k.l===shown);if(n>=0)ki=n}
   saveKept();renderKept();renderList();if(shown)star(shown.id);
 }
-// the scene keeps the lists as they'll be once you move on: the ghost already counts as removed
-function saveKept(){
-  if(!sc)return;
-  sc.kept=kept.filter(k=>k!==ghost);sc.removed=ghost?[ghost,...removed.filter(r=>r.id!==ghost.id)]:removed;putScene();
+// the lists as they'll be once you move on: the ghost (the row on screen you flipped with S) already in its new list
+function settled(){
+  if(!ghost)return[kept,removed];
+  const k=kept.filter(x=>x.id!==ghost.id),r=removed.filter(x=>x.id!==ghost.id);
+  if(kept.includes(ghost))r.unshift(ghost);else if(removed.includes(ghost))k.push(ghost);
+  return[k,r];
 }
+function saveKept(){if(!sc)return;[sc.kept,sc.removed]=settled();putScene()}
 // writes only the current scene over what's stored, so scenes changed in another open tab survive
 function putScene(){if(!sc)return;scenes=load('scenes',{});scenes[sc.k]=sc;save('scenes',scenes)}
-// you moved on from the record you unkept: it leaves the kept list. Returns where it was.
+// you moved on from the row you flipped: it changes list. Returns where it was in the list it left.
 function bury(){
-  const g=kept.indexOf(ghost);
-  if(g>=0){removed=[ghost,...removed.filter(r=>r.id!==ghost.id)];kept.splice(g,1)}
-  ghost=null;saveKept();renderKept();return g;
+  const g=Math.max(kept.indexOf(ghost),removed.indexOf(ghost));
+  [kept,removed]=settled();ghost=null;saveKept();renderKept();return g;
 }
 // switch to the scene of source s (made on first dig); the kept list from before scenes joins the first one opened
 function useScene(s){
@@ -582,36 +586,44 @@ function star(id){
   const k=items.findIndex(l=>String(l.id)===String(id)),t=$('list').children[k]?.querySelector('.t');if(t)t.textContent=(isKept(items[k])?'* ':'')+title(items[k]);
   if(shown&&String(shown.id)===String(id))$('kst').textContent=isKept(shown)?'★ Kept':'☆ Not kept';
 }
+// ✕ in the kept list
 function unkeep(id){
   const n=kept.findIndex(k=>String(k.id)===String(id));if(n<0||kept[n]===ghost)return;
-  snap();
-  if(view==='kept'&&n===ki)ghost=kept[n]; // the record on screen stays in place, dotted, so ↑ / ↓ go one step from it
-  else{removed=[kept[n],...removed.filter(r=>r.id!==kept[n].id)];kept=kept.filter((_,x)=>x!==n);if(view==='kept'&&n<ki)ki--}
+  if(view==='kept'&&!trash&&n===ki)return keep(); // the row on screen: same as S
+  snap();removed=[kept[n],...removed.filter(r=>r.id!==kept[n].id)];kept=kept.filter((_,x)=>x!==n);if(view==='kept'&&!trash&&n<ki)ki--;
   saveKept();renderKept();star(id);
+}
+// ↺ in the removed list
+function restore(n){
+  const x=removed[n];if(!x||x===ghost)return;
+  if(view==='kept'&&trash&&n===ki)return keep();
+  snap();removed=removed.filter(r=>r!==x);if(!kept.some(k=>k.id===x.id))kept=[...kept,x];if(view==='kept'&&trash&&n<ki)ki--;
+  saveKept();renderKept();star(x.id);
 }
 function keep(){
   const l=shown;if(!l)return;
-  if(isKept(l))return unkeep(l.id);
+  const e=view==='kept'&&klist()[ki];
   snap();
-  if(ghost?.l===l)ghost=null; // S again before moving on: still kept
-  else kept=[...kept,{id:l.id,uri:url(l),d:title(l),p:priceText(l),c:l.src?'':`${l.condition||''} / ${l.sleeve_condition||''}`,s:`${LABEL[src.t]}: ${src.name}`,at:new Date().toLocaleString(),l:slim(l)}];
-  removed=removed.filter(r=>r.id!==l.id);
+  // walking the kept or removed list: the row on screen flips but stays put, dotted, until you move on, so ↑ / ↓ go one step from it
+  if(e?.l===l)ghost=ghost===e?null:e;
+  else if(isKept(l)){const x=kept.find(k=>k.id===l.id);removed=[x,...removed.filter(r=>r.id!==l.id)];kept=kept.filter(k=>k!==x)}
+  else{kept=[...kept,{id:l.id,uri:url(l),d:title(l),p:priceText(l),c:l.src?'':`${l.condition||''} / ${l.sleeve_condition||''}`,s:`${LABEL[src.t]}: ${src.name}`,at:new Date().toLocaleString(),l:slim(l)}];removed=removed.filter(r=>r.id!==l.id)}
   saveKept();renderKept();star(l.id);
 }
 
 /* ---------- the current record ---------- */
 let dt;
-const at=()=>view==='kept'?ki:i,size=()=>view==='kept'?kept.length:items.length;
+const at=()=>view==='kept'?ki:i,size=()=>view==='kept'?klist().length:items.length;
 function show(n,auto=false,track=0){
   if(n<0||n>=size())return;
-  if(ghost&&!(view==='kept'&&kept[n]===ghost)){const g=bury();if(view==='kept'&&g>=0&&n>g)n--}
+  if(ghost&&!(view==='kept'&&klist()[n]===ghost)){const g=bury();if(view==='kept'&&g>=0&&n>g)n--}
   resume=null; // landed (or you moved yourself): stop hunting for the saved record
   if(view==='kept')ki=n;else i=n;
-  shown=view==='kept'?kl(kept[ki]):items[i];
+  shown=view==='kept'?kl(klist()[ki]):items[i];
   cur=-1;savePos();
   const l=shown,r=l.release,words=l.src?l.note:l.comments;
   $('meta').innerHTML=`<img id="art" alt=""${r.thumbnail?` src="${esc(r.thumbnail)}"`:''}><div>
-    <div class="dim sub">${view==='kept'?`Kept ${ki+1} / ${kept.length}`:`Record ${i+1} / ${items.length}${page<pages||queue.length?'+':''}`} · <span id="kst">${isKept(l)?'★ Kept':'☆ Not kept'}</span></div>
+    <div class="dim sub">${view==='kept'?`${trash?'Removed':'Kept'} ${ki+1} / ${klist().length}`:`Record ${i+1} / ${items.length}${page<pages||queue.length?'+':''}`} · <span id="kst">${isKept(l)?'★ Kept':'☆ Not kept'}</span></div>
     <h2 class="nc">${esc(title(l))}</h2>
     <div class="sub">${esc([r.format,r.year,r.catalog_number].filter(Boolean).join(' · '))}<span class="dim" id="genres"></span></div>
     ${l.src?`<div class="sub" id="fs">Checking prices…</div>`:`<div class="sub">Media ${esc(l.condition)} · Sleeve ${esc(l.sleeve_condition||'n/a')}</div>`}
@@ -662,7 +674,7 @@ async function tracks(l,auto,track=0){
     $('vids').innerHTML=vids.length?vids.map((v,k)=>`<div class="row" data-k="${k}"><span class="n">${String(k+1).padStart(2,'0')}</span><span class="t nc" title="${esc(v.t)}">${esc(v.t)}</span></div>`).join(''):'<p class="empty">No videos on Discogs.</p>';
     if(vids.length)play(Math.min(track,vids.length-1));
     else{stop();if(auto&&at()+1<size())return show(at()+1,true);note('No videos for this record. ↓ for the next one.')}
-    const nx=view==='kept'?kept[ki+1]&&kl(kept[ki+1]):items[i+1];if(nx?.release.id)details(nx.release.id).catch(()=>{}); // prefetch
+    const nx=view==='kept'?klist()[ki+1]&&kl(klist()[ki+1]):items[i+1];if(nx?.release.id)details(nx.release.id).catch(()=>{}); // prefetch
   }catch(e){if(shown===l){$('vids').innerHTML='';note(e.message)}}
 }
 
@@ -684,7 +696,7 @@ function play(k){
 }
 function stop(){want=null;cur=-1;pend=null;if(ready)yt.stopVideo();$('box').classList.add('idle');$('fill').style.transform='scaleX(0)';$('tnow').textContent=$('tdur').textContent='00:00'}
 // end of a track: next track, after the last one the next record
-const next=()=>cur+1<vids.length?play(cur+1):at()+1<size()?show(at()+1,true):(stop(),note(view==='kept'?'End of the kept list.':'End of the loaded records.'));
+const next=()=>cur+1<vids.length?play(cur+1):at()+1<size()?show(at()+1,true):(stop(),note(view==='kept'?`End of the ${trash?'removed':'kept'} list.`:'End of the loaded records.'));
 // YouTube picks quality from the player's size, so it plays at 256×144 (144p) and is scaled up. Q switches to full size.
 function fit(){
   if(!ready)return;
@@ -861,15 +873,12 @@ $('vids').onclick=e=>{const r=e.target.closest('[data-k]');if(r)play(+r.dataset.
 // ✕ removes, ↖ opens on Discogs, the rest of the row plays it here and ↑/↓ then walk the kept list
 $('kept').onclick=e=>{
   const b=e.target.closest('button');
-  if(b?.id==='clr'){snap();removed=[];saveKept();return renderKept()}
-  if(b&&'back' in b.dataset){
-    const x=removed[+b.dataset.back];snap();removed=removed.filter(r=>r!==x);if(!kept.some(k=>k.id===x.id))kept=[...kept,x];
-    saveKept();renderKept();return star(x.id);
-  }
+  if(b?.id==='clr'){snap();if(removed.includes(ghost))bury();removed=[];if(trash&&view==='kept')ki=-1;saveKept();return renderKept()}
+  if(b&&'back' in b.dataset)return restore(+b.dataset.back);
   if(b)return unkeep(b.dataset.id);
-  const r=!trash&&!e.target.closest('a')&&e.target.closest('[data-n]');if(r){view='kept';show(+r.dataset.n)}
+  const r=!e.target.closest('a')&&e.target.closest('[data-n]');if(r){view='kept';show(+r.dataset.n)}
 };
-$('trash').onclick=()=>{trash=!trash;renderKept()};
+$('trash').onclick=()=>{if(ghost)bury();trash=!trash;if(view==='kept')ki=klist().findIndex(k=>k.l===shown);renderKept()};
 
 /* ---------- menus: lists you dug before, genres ---------- */
 // a button toggles its menu; a click outside it, or Esc, closes it
