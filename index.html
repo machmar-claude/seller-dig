@@ -98,7 +98,7 @@ h2{font:inherit;font-size:26px;line-height:1.05;margin:1px 0 3px}
 #list,#kept{padding:0 6px}
 #list .row{content-visibility:auto;contain-intrinsic-size:auto 23px}
 #keptbox{display:grid;grid-template-rows:auto minmax(0,1fr);padding-top:6px}
-#kept .go{text-decoration:none;flex:none}#kept .go:hover{text-shadow:var(--glow)}
+#kept .go{text-decoration:none;flex:none;display:inline-block;min-height:20px;padding:0 5px}#kept .go:hover{background:var(--faint)}
 #kept button{min-height:20px;padding:0 5px;border:0}
 #kept #clr{border:1px solid var(--amb);padding:0 12px}#kept #clr:hover{background:var(--amb);color:var(--ink);text-shadow:none}
 .empty{padding:4px 6px;color:var(--dim)}
@@ -537,7 +537,7 @@ function renderKept(){
   const ks=trash?removed:kept;
   $('kt').textContent=trash?'Removed':'Kept';$('kn').textContent=settled()[trash?1:0].length;
   $('trash').classList.toggle('pri',trash);$('cpy').hidden=$('csv').hidden=trash;
-  $('kept').innerHTML=ks.length?ks.map((k,n)=>`<div class="row${k===ghost?' gone':''}" data-n="${n}"><a class="go" href="${esc(k.uri)}" target="_blank" rel="noopener" title="Open on Discogs">↖</a><span class="t nc" title="${esc(k.d)}">${esc(k.d)}</span><i class="lead"></i><span class="n">${esc(k.p)}</span>${trash?`<button data-back="${n}" title="Keep again" aria-label="Keep again">↺</button>`:`<button data-id="${esc(k.id)}" aria-label="Remove">✕</button>`}</div>`).join('')+(trash?'<button id="clr">Clear</button>':'')
+  $('kept').innerHTML=ks.length?ks.map((k,n)=>`<div class="row${k===ghost?' gone':''}" data-n="${n}"><span class="t nc" title="${esc(k.d)}">${esc(k.d)}</span><i class="lead"></i><span class="n">${esc(k.p)}</span><a class="go" href="${esc(k.uri)}" target="_blank" rel="noopener" title="Open on Discogs">↗</a>${trash?`<button data-back="${n}" title="Keep again" aria-label="Keep again">↺</button>`:`<button data-id="${esc(k.id)}" aria-label="Remove">✕</button>`}</div>`).join('')+(trash?'<button id="clr">Clear</button>':'')
     :`<p class="empty">${trash?'Nothing removed.':'Press S to keep the current record.'}</p>`;
   mark();
 }
@@ -660,7 +660,7 @@ function startPrice(l){
 async function tracks(l,auto,track=0){
   try{
     if(l.legacy){
-      const x=await api('/marketplace/listings/'+l.id,0).catch(()=>{throw new Error('No longer for sale, and kept before Seller dig saved its details. ↖ opens it on Discogs.')});
+      const x=await api('/marketplace/listings/'+l.id,0).catch(()=>{throw new Error('No longer for sale, and kept before Seller dig saved its details. ↗ opens it on Discogs.')});
       Object.assign(l,slim(x),{legacy:false});saveKept();
       return shown===l&&show(at(),auto,track);
     }
@@ -870,7 +870,7 @@ $('go').onclick=()=>dig();
 for(const k of ['sort','min','max','vinyl','hasvinyl'])$(k).addEventListener('change',e=>{e.target.blur();if(src)$('go').click()});
 $('list').onclick=e=>{const r=e.target.closest('[data-k]');if(r){view='rec';show(+r.dataset.k)}};
 $('vids').onclick=e=>{const r=e.target.closest('[data-k]');if(r)play(+r.dataset.k)};
-// ✕ removes, ↖ opens on Discogs, the rest of the row plays it here and ↑/↓ then walk the kept list
+// ✕ removes, ↗ opens on Discogs, the rest of the row plays it here and ↑/↓ then walk the kept list
 $('kept').onclick=e=>{
   const b=e.target.closest('button');
   if(b?.id==='clr'){snap();if(removed.includes(ghost))bury();removed=[];if(trash&&view==='kept')ki=-1;saveKept();return renderKept()}
