@@ -147,39 +147,43 @@ input[type=checkbox]:indeterminate{background:var(--amb);box-shadow:inset 0 0 0 
 #dpop{right:12px;width:min(26em,calc(100% - 24px));overflow:auto;white-space:normal}
 #dpop .row button{flex:none}#dpop p{padding:4px 6px;font-size:16px}#dpop>button{display:block;margin:6px auto 2px}
 #state,#kst{cursor:pointer}
+.ico{vertical-align:-1px;filter:drop-shadow(0 0 2px rgba(255,140,30,.6))}.pri .ico{filter:none}
+.dn{display:none}
 /* PHONE: no page scroll still. Top bar, then the player (~1/3: record, tracks, video + timeline), then records / kept as tabs (~2/3).
    No key strip and no dividers: the keyboard isn't there. */
 @media (max-width:700px){
   body{height:100dvh;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,5fr) minmax(0,8fr);font-size:18px}
   #left,#work,#info,#keptbox{display:contents}
   #keys,.split,#top>span:first-child,#srcl,#ticks,#tracks h3,#rar,#kar{display:none!important}
-  #top{flex-wrap:wrap;row-gap:3px;padding:5px 8px;gap:6px}
-  #seller{flex:1 1 6em;width:0}#tok{width:4.5em}
+  #top{flex-wrap:wrap;row-gap:3px;padding:5px 8px;gap:5px} /* one line; only an error wraps under it */
+  #seller{flex:1 1 0;width:0;min-width:3em}#tok{width:3.2em}#go{padding:1px 5px}
+  .dw{display:none}.dn{display:inline} /* ♪ says Local / Remote instead of the device name */
   #msg{flex-basis:100%;text-align:left;font-size:15px;order:9}#msg:not(.err),#genres{display:none} /* room for the tracks; errors still show */
-  #stage{grid-template-rows:auto minmax(0,1fr) auto;border-bottom:1px solid var(--faint)}
+  #stage{grid-template-rows:auto minmax(0,1fr) auto}
   #meta{padding:6px 8px 2px;gap:8px}
   #art{width:56px;height:56px}
   h2{font-size:21px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   .sub{font-size:15px}.price{font-size:18px}.links{margin-top:2px;gap:10px}
   #kst{border:1px solid var(--dim);padding:0 4px}
-  #tracks{padding:2px 8px 0}
+  #tracks{padding:2px 8px;margin-top:3px;border-block:1px solid var(--faint)}
   #screen{grid-template-columns:112px minmax(0,1fr);grid-template-rows:auto;gap:8px;padding:4px 8px 6px}
   #box{height:63px}#note{padding:2px 4px;font-size:14px}
   #bar{grid-template-columns:auto minmax(0,1fr) auto;gap:2px 8px;padding-top:0;align-content:center}
   #state{grid-column:1/-1;width:auto;justify-self:start;border:1px solid var(--dim);padding:0 6px}
   #track{height:18px}
-  #right{grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto minmax(0,1fr);padding:0}
-  /* filters fold away behind a button in the tab row */
-  #fbtn{display:block;grid-row:1;grid-column:3;min-height:0;border-width:0 0 1px 1px;border-color:var(--faint);padding:0 10px}
-  body.fo #fbtn{background:var(--faint)}
-  #filters{grid-row:2;grid-column:1/-1;flex-wrap:wrap;row-gap:4px;padding:6px 8px;margin-bottom:0}
-  body:not(.fo) #filters{display:none}
-  #count{grid-row:1;grid-column:1}#kh{grid-row:1;grid-column:2}
-  #count,#kh{margin:0;padding:3px 10px;cursor:pointer;border-bottom:1px solid var(--faint);overflow:hidden}
-  body:not(.kt) #count,body.kt #kh{background:var(--amb);color:var(--ink);text-shadow:none}
-  body:not(.kt) #count::after,body.kt #kh::after{border-color:var(--ink)}
-  body:not(.kt) #kh button,body.kt #list,body:not(.kt) #kept,body.kt #kh::after{display:none}
-  #kh{gap:5px;padding-right:4px}#kh button{font-size:15px;padding:0 4px}#kn{flex:1}
+  /* Records / Kept: tabs on an amber line, the lit one runs into it over its list. The tab's own tools sit at the right:
+     Filters for records, removed / copy / CSV for kept. */
+  #right{grid-template-columns:auto auto minmax(0,1fr) auto auto auto;grid-template-rows:auto auto minmax(0,1fr);padding:6px 0 0;column-gap:4px}
+  #right::before{content:"";grid-row:1;grid-column:1/-1;align-self:end;border-bottom:2px solid var(--amb);box-shadow:var(--glow)}
+  #kh{display:contents}#count::after,#kh::after{display:none}
+  #count,#ktab{grid-row:1;position:relative;margin:0;padding:3px 12px 2px;border:1px solid var(--faint);border-bottom:0;cursor:pointer;color:var(--dim);text-shadow:none;white-space:nowrap}
+  #count{grid-column:1;margin-left:6px}#ktab{grid-column:2}
+  body:not(.kt) #count,body.kt #ktab{background:var(--amb);border-color:var(--amb);color:var(--ink)}
+  #fbtn,#kh>button{grid-row:1;align-self:center;min-height:24px;padding:0 6px;font-size:15px;margin-bottom:5px}
+  #fbtn{display:block;grid-column:4/-1;justify-self:end;margin-right:6px}body.fo #fbtn{background:var(--faint)}
+  #trash{grid-column:4}#cpy{grid-column:5}#csv{grid-column:6;margin-right:6px}
+  #filters{grid-row:2;grid-column:1/-1;flex-wrap:wrap;row-gap:4px;padding:6px 8px;margin:0;border-bottom:1px solid var(--faint)}
+  body:not(.fo) #filters,body.kt #filters,body.kt #fbtn,body:not(.kt) #kh>button,body.kt #list,body:not(.kt) #kept{display:none}
   #list,#kept{grid-column:1/-1;grid-row:3;padding:2px 4px}
   .row{padding-block:4px}#list .row{contain-intrinsic-size:auto 31px}
 }
@@ -227,7 +231,7 @@ input[type=checkbox]:indeterminate{background:var(--amb);box-shadow:inset 0 0 0 
   <h3 id="count">Records <span class="dim" id="rar">↑ / ↓</span></h3>
   <div id="list"></div>
   <div class="split" data-v="--kh" data-ax="y" data-end title="Drag to resize, double-click to reset"></div>
-  <div id="keptbox"><h3 id="kh"><span id="kt">Kept</span><span id="kn">0</span><span class="dim" id="kar" hidden>↑ / ↓</span><button id="trash" title="Records you kept, then removed" aria-label="Removed records">🗑︎</button><button id="cpy" title="Copy the kept list as text">Copy</button><button id="csv" title="Download the kept list as a CSV file">CSV ↓</button></h3><div id="kept"></div></div>
+  <div id="keptbox"><h3 id="kh"><span id="ktab"><span id="kt">Kept</span> <span id="kn">0</span></span><span class="dim" id="kar" hidden>↑ / ↓</span><button id="trash" title="Records you kept, then removed" aria-label="Removed records"><svg class="ico" viewBox="0 0 10 11" width="11" height="12" shape-rendering="crispEdges" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M3 0h4v1h3v1H0V1h3zM1 3h8v8H1zm2 1v6h1V4zm3 0v6h1V4z"/></svg></button><button id="cpy" title="Copy the kept list as text">Copy</button><button id="csv" title="Download the kept list as a CSV file">CSV ↓</button></h3><div id="kept"></div></div>
 </aside>
 <dialog id="guide" aria-labelledby="gt">
   <div class="gh"><span id="gt">Get a Discogs token · 1 minute</span><button id="gclose" aria-label="Close">✕</button></div>
@@ -735,7 +739,10 @@ function play(k){
   cur=k;pend=null;hold=false;savePos();
   for(const r of $('vids').children)r.classList.toggle('on',+r.dataset.k===k);
   $('vids').children[k]?.scrollIntoView({block:'nearest'});
-  if(quiet()){if(ready)yt.stopVideo();$('box').classList.add('idle');return} // another device plays: only show which track
+  if(quiet()){
+    if(RT.free)becomeOut(); // nobody plays: pressing play here makes this the playing device
+    else{if(ready)yt.stopVideo();$('box').classList.add('idle');return} // another device plays (or not known yet): only show which track
+  }
   note('');$('box').classList.remove('idle');
   if(ready)yt.loadVideoById(vids[k].id);else want=vids[k].id;
 }
@@ -1062,7 +1069,7 @@ const sha=s=>crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));
 const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
 const b64=u=>{let t='';for(const x of u)t+=String.fromCharCode(x);return btoa(t)},unb64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
 const strip=({l,...k})=>k; // a kept row without its record copy: small enough for the relays
-const hello=()=>({since:RT.since,name:DEV});
+const hello=()=>({name:DEV});
 // where the playing device's track is now, from its last report, counted from when that arrived (device clocks differ)
 const elapsed=o=>Math.min(o.d||Infinity,(o.t||0)+(o.ps===1?(Date.now()-RT.lastAt)/1000:0));
 async function link(){
@@ -1077,15 +1084,22 @@ async function link(){
   const r=T.joinRoom({appId:'seller-dig',password:hex(key)},room);
   const R=RT={room,r,T,me:hex(crypto.getRandomValues(new Uint8Array(6))),since:Date.now(),seq:0,ep:0,out:null,peers:{},dup:new Set(),
     key:await crypto.subtle.importKey('raw',aes,'AES-GCM',false,['encrypt','decrypt']),topic:hex(topic),sub:'sd'+hex(crypto.getRandomValues(new Uint8Array(8))),
-    socks:new WeakSet(),timers:[],last:null,lastAt:0,sig:null,ks:null,sent:0,applying:false,merged:new Set()};
+    socks:new WeakSet(),timers:[],last:null,lastAt:0,sig:null,ks:null,sent:0,applying:false,merged:new Set(),
+    os:0,free:false,up:0,nsock:0}; // os: since when this device plays; free: nobody plays, the first device you press play on does
   R.act=r.makeAction('m');R.act.onMessage=m=>recv(m);
   r.onPeerJoin=()=>rtSend('here',hello());
   const beat=()=>{if(RT===R){rtSend('here',hello());gone()}}; // presence over the relays too, so blocked peers are found
-  R.timers.push(setTimeout(beat,1500),setTimeout(beat,4000),setInterval(beat,10000),
-    setTimeout(()=>{ // nobody else answered: this device plays (and starts what it was about to play)
-      if(RT!==R||R.out)return;
-      R.out=R.me;devUI();if(cur>=0&&vids.length&&!(ready&&[1,3].includes(yt.getPlayerState())))play(cur);
-    },4500));
+  R.timers.push(setInterval(beat,10000),setInterval(()=>{
+    if(RT!==R)return;
+    const n=relaySocks(R).length; // subscribes to each relay as soon as it is up, and says hello there at once
+    if(n>R.nsock)rtSend('here',hello());R.nsock=n;
+    if(n&&!R.up)R.up=Date.now();
+    if(R.out||R.free)return;
+    // a device that plays answers a hello at once, so 3 s after the relays are up nobody answering means nobody plays.
+    // Alone: this one plays. Others here but none playing, or no relay after 20 s: wait for a press of play, never start over another device.
+    if(R.up&&Date.now()-R.up>3000){if(Object.keys(R.peers).length){R.free=true;devUI()}else becomeOut(true)}
+    else if(Date.now()-R.since>20000){R.free=true;devUI()}
+  },500));
   devUI();
 }
 function unlink(){
@@ -1097,6 +1111,17 @@ function unlink(){
   RT=null;delete $('box').dataset.on;stateText();devUI();
 }
 addEventListener('pagehide',()=>{if(RT)rtSend('bye')});
+function becomeOut(auto){
+  const R=RT;R.out=R.me;R.free=false;R.os=Date.now();R.sig=R.ks=null;devUI();stateText();
+  if(auto&&cur>=0&&vids.length&&!(ready&&[1,3].includes(yt.getPlayerState())))play(cur); // alone: start what it was about to play
+}
+// back from the background (a phone browser froze the page and its sockets): join again as a newcomer, which never takes over
+let hidAt=0;
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)return void(hidAt=Date.now());
+  if(RT&&hidAt&&Date.now()-hidAt>15000&&!(ready&&RT.out===RT.me&&yt.getPlayerState()===1)){unlink();link()}
+});
+addEventListener('pageshow',e=>{if(e.persisted&&RT){unlink();link()}});
 function rtSend(t,d,to){const R=RT;if(!R)return;const m={f:R.me,s:++R.seq,t,d};if(to)m.to=to;try{R.act.send(m)}catch{}relayPub(R,m)}
 // the relay path: Trystero's own Nostr relay sockets, ephemeral events, only readable with the token
 function relaySocks(R){
@@ -1129,23 +1154,24 @@ function recv(m){
   const d=m.d&&typeof m.d==='object'?m.d:{};
   if(m.t==='bye'){delete R.peers[m.f];return gone()}
   const isNew=!R.peers[m.f],p=R.peers[m.f]??={};
-  p.seen=Date.now();if(typeof d.since==='number')p.since=d.since;if(typeof d.name==='string')p.name=d.name.slice(0,40);
-  if(isNew){if(R.out===R.me)R.sig=R.ks=null;rtSend('here',hello());devUI()} // the newcomer gets the whole state on the next tick
+  p.seen=Date.now();if(typeof d.name==='string')p.name=d.name.slice(0,40);
+  if(isNew){rtSend('here',hello());if(R.out===R.me){R.sig=R.ks=null;tick()}devUI()} // the newcomer gets the whole state at once
   if(m.t==='st')gotSt(m.f,d);
   if(m.t==='cmd'&&R.out===R.me&&typeof d.a==='string')doCmd(d);
   if(m.t==='out'&&typeof d.id==='string'&&typeof d.ep==='number'&&d.ep>R.ep){R.ep=d.ep;setOut(d.id)}
 }
-// is x (switch count e, here since `since`) the better claim to play? the latest switch wins, then whoever was here first
-function claim(x,e,since){
+// two devices both think they play (e.g. they met late): the latest pick in the ♪ menu wins, then whoever has played longer.
+// So a device that just opened or came back never takes over one that was already playing.
+function claim(x,e,os){
   const R=RT;if(!R.out)return true;
-  const ms=R.out===R.me?R.since:R.peers[R.out]?.since??Infinity;
-  return e>R.ep||e===R.ep&&(since<ms||since===ms&&x<R.out);
+  const mine=R.out===R.me?R.os:R.last?.os??Infinity;
+  return e>R.ep||e===R.ep&&(os<mine||os===mine&&x<R.out);
 }
 function gotSt(x,s){
   const R=RT;if(typeof s.ep!=='number')return;
   if(x!==R.out){
-    if(!claim(x,s.ep,+s.since)){if(R.out===R.me)R.sig=null;return} // I play and rank higher: my next report settles it
-    R.out=x;yieldOut();devUI();
+    if(!claim(x,s.ep,+s.os)){if(R.out===R.me)R.sig=null;return} // I play and rank higher: my next report settles it
+    R.out=x;R.free=false;yieldOut();devUI();
   }
   R.ep=Math.max(R.ep,s.ep);R.last=s;R.lastAt=Date.now();
   applySt(s);stateText();
@@ -1154,26 +1180,23 @@ function yieldOut(){pend=null;hold=false;if(ready)yt.stopVideo();$('box').classL
 // tap a device in the ♪ menu: it plays from where the old one was
 function pick(id){RT.ep++;rtSend('out',{id,ep:RT.ep});setOut(id)}
 function setOut(id){
-  const R=RT,was=R.out===R.me;R.out=id;R.sig=R.ks=null;
+  const R=RT,was=R.out===R.me;R.out=id;R.free=false;R.sig=R.ks=null;if(id===R.me&&!was)R.os=Date.now();
   if(id!==R.me)yieldOut();
   else if(!was){const o=R.last;if(o&&cur>=0&&vids.length&&[1,2,3].includes(o.ps)){const t=elapsed(o);play(cur);pend=o.d?Math.min(.99,t/o.d):null;hold=o.ps===2}}
   stateText();devUI();
 }
-// drop devices that went quiet; if the playing one left, the one here longest takes over (paused: press play)
+// drop devices that went quiet; if the playing one left, nobody plays until you press play somewhere
 function gone(){
   const R=RT;if(!R)return;
   for(const[k,p]of Object.entries(R.peers))if(Date.now()-p.seen>25000)delete R.peers[k];
-  if(R.out&&R.out!==R.me&&!R.peers[R.out]){
-    R.out=[[R.me,R.since],...Object.entries(R.peers).map(([k,p])=>[k,p.since??Infinity])].sort((a,b)=>a[1]-b[1]||(a[0]<b[0]?-1:1))[0][0];
-    R.sig=R.ks=null;stateText();
-  }
+  if(R.out&&R.out!==R.me&&!R.peers[R.out]){R.out=null;R.free=true;R.last=null;stateText()}
   devUI();
 }
 // the playing device reports its state when it changes, and every 5 s while playing (also how others follow the time)
 function tick(){
   const R=RT;if(!R||R.out!==R.me)return;
   const ps=ready?yt.getPlayerState():-1,now=Date.now(),
-    s={k:src?digKey():null,raw:src?.raw||'',f,view,trash,id:shown?.id??null,i:at(),cur,ps,mu:!!ready&&yt.isMuted(),ep:R.ep,since:R.since,sk:sc?.k??null},
+    s={k:src?digKey():null,raw:src?.raw||'',f,view,trash,id:shown?.id??null,i:at(),cur,ps,mu:!!ready&&yt.isMuted(),ep:R.ep,os:R.os,sk:sc?.k??null},
     sig=JSON.stringify(s),ks=JSON.stringify([sc?.k,kept.map(k=>k.id),removed.map(k=>k.id),ghost?.id]);
   if(sig===R.sig&&ks===R.ks&&!(ps===1&&now-R.sent>5000))return;
   if(ks!==R.ks)Object.assign(s,{kept:kept.map(strip),removed:removed.map(strip),g:ghost?.id??null});
@@ -1229,7 +1252,9 @@ function doCmd(d){
 function devUI(){
   const b=$('dev'),R=RT,peers=R?Object.keys(R.peers):[],name=id=>id===R.me?DEV+' (this one)':R.peers[id]?.name||'Another device';
   b.classList.toggle('off',!R);
-  b.textContent=!R?(unlinked?'♪ Unlinked':'♪ …'):'♪ '+(!R.out?'…':R.out===R.me?'Here':R.peers[R.out]?.name||'Other')+(peers.length?' · '+(peers.length+1):'');
+  const w=!R?(unlinked?'Unlinked':'…'):(!R.out?(R.free?'Nobody plays':'…'):R.out===R.me?'Here':R.peers[R.out]?.name||'Other')+(peers.length?' · '+(peers.length+1):''),
+    n=!R?(unlinked?'Off':'…'):!R.out?(R.free?'Idle':'…'):R.out===R.me?'Local':'Remote'; // the phone layout shows the short one
+  b.innerHTML=`♪ <span class="dw">${esc(w)}</span><span class="dn">${n}</span>`;
   if(R&&quiet()&&R.out)$('box').dataset.on='Playing on '+(R.peers[R.out]?.name||'another device');else delete $('box').dataset.on;
   if($('dpop').hidden)return;
   const h=R?'<h3>Plays on</h3>'+[R.me,...peers].map(id=>`<div class="row${id===R.out?' on':''}" data-dev="${esc(id)}"><span class="t nc">${id===R.out?'♪ ':''}${esc(name(id))}</span><i class="lead"></i><span class="n">${id===R.out?'playing':'play here'}</span></div>`).join('')
