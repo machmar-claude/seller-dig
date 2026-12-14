@@ -76,6 +76,7 @@ h2{font:inherit;font-size:26px;line-height:1.05;margin:1px 0 3px}
 #box iframe{position:absolute;left:0;top:0;transform-origin:0 0;border:0}
 #cover{position:absolute;inset:0;cursor:pointer}
 #box.idle iframe{visibility:hidden}
+#box[data-on]::before{content:"♪ " attr(data-on);position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:4px;color:var(--dim);font-size:16px}
 #vids,#list{user-select:none}
 #note{position:absolute;left:0;right:0;bottom:0;padding:8px 12px;background:rgba(6,6,11,.88);pointer-events:none}
 #bar{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:10px;align-items:start;padding-top:8px}
@@ -141,6 +142,47 @@ input[type=checkbox]:indeterminate{background:var(--amb);box-shadow:inset 0 0 0 
 #guide .warn{color:var(--hot)}
 .paste{display:flex;gap:8px;margin-top:6px}.paste input{flex:1}
 #gmsg{min-height:1.2em}#gmsg.err{color:var(--hot)}
+/* linked devices */
+#dev{flex:none;max-width:12em;overflow:hidden;text-overflow:ellipsis}#dev.off{color:var(--dim);border-color:var(--faint)}
+#dpop{right:12px;width:min(26em,calc(100% - 24px));overflow:auto;white-space:normal}
+#dpop .row button{flex:none}#dpop p{padding:4px 6px;font-size:16px}#dpop>button{display:block;margin:6px auto 2px}
+#state,#kst{cursor:pointer}
+/* PHONE: no page scroll still. Top bar, then the player (~1/3: record, tracks, video + timeline), then records / kept as tabs (~2/3).
+   No key strip and no dividers: the keyboard isn't there. */
+@media (max-width:700px){
+  body{height:100dvh;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,5fr) minmax(0,8fr);font-size:18px}
+  #left,#work,#info,#keptbox{display:contents}
+  #keys,.split,#top>span:first-child,#srcl,#ticks,#tracks h3,#rar,#kar{display:none!important}
+  #top{flex-wrap:wrap;row-gap:3px;padding:5px 8px;gap:6px}
+  #seller{flex:1 1 6em;width:0}#tok{width:4.5em}
+  #msg{flex-basis:100%;text-align:left;font-size:15px;order:9}#msg:not(.err),#genres{display:none} /* room for the tracks; errors still show */
+  #stage{grid-template-rows:auto minmax(0,1fr) auto;border-bottom:1px solid var(--faint)}
+  #meta{padding:6px 8px 2px;gap:8px}
+  #art{width:56px;height:56px}
+  h2{font-size:21px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .sub{font-size:15px}.price{font-size:18px}.links{margin-top:2px;gap:10px}
+  #kst{border:1px solid var(--dim);padding:0 4px}
+  #tracks{padding:2px 8px 0}
+  #screen{grid-template-columns:112px minmax(0,1fr);grid-template-rows:auto;gap:8px;padding:4px 8px 6px}
+  #box{height:63px}#note{padding:2px 4px;font-size:14px}
+  #bar{grid-template-columns:auto minmax(0,1fr) auto;gap:2px 8px;padding-top:0;align-content:center}
+  #state{grid-column:1/-1;width:auto;justify-self:start;border:1px solid var(--dim);padding:0 6px}
+  #track{height:18px}
+  #right{grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto minmax(0,1fr);padding:0}
+  /* filters fold away behind a button in the tab row */
+  #fbtn{display:block;grid-row:1;grid-column:3;min-height:0;border-width:0 0 1px 1px;border-color:var(--faint);padding:0 10px}
+  body.fo #fbtn{background:var(--faint)}
+  #filters{grid-row:2;grid-column:1/-1;flex-wrap:wrap;row-gap:4px;padding:6px 8px;margin-bottom:0}
+  body:not(.fo) #filters{display:none}
+  #count{grid-row:1;grid-column:1}#kh{grid-row:1;grid-column:2}
+  #count,#kh{margin:0;padding:3px 10px;cursor:pointer;border-bottom:1px solid var(--faint);overflow:hidden}
+  body:not(.kt) #count,body.kt #kh{background:var(--amb);color:var(--ink);text-shadow:none}
+  body:not(.kt) #count::after,body.kt #kh::after{border-color:var(--ink)}
+  body:not(.kt) #kh button,body.kt #list,body:not(.kt) #kept,body.kt #kh::after{display:none}
+  #kh{gap:5px;padding-right:4px}#kh button{font-size:15px;padding:0 4px}#kn{flex:1}
+  #list,#kept{grid-column:1/-1;grid-row:3;padding:2px 4px}
+  .row{padding-block:4px}#list .row{contain-intrinsic-size:auto 31px}
+}
 </style></head><body>
 <div id="left">
   <header id="top">
@@ -149,6 +191,7 @@ input[type=checkbox]:indeterminate{background:var(--amb);box-shadow:inset 0 0 0 
     <input id="tok" type="password" placeholder="discogs token" aria-label="Discogs personal access token">
     <button id="gettok" class="pri" data-guide hidden>Get token</button>
     <button id="go">Dig ↵</button>
+    <button id="dev" class="off" aria-haspopup="true" title="Devices linked by your Discogs token, and which one plays">♪ …</button><div id="dpop" class="pop" hidden></div>
     <span id="msg"></span>
   </header>
   <div id="work">
@@ -171,6 +214,7 @@ input[type=checkbox]:indeterminate{background:var(--amb);box-shadow:inset 0 0 0 
 </div>
 <div class="split" data-v="--lw" data-ax="x" title="Drag to resize, double-click to reset"></div>
 <aside id="right">
+  <button id="fbtn" aria-expanded="false" aria-controls="filters" hidden>Filters</button>
   <div id="filters">
     <button id="sortb" aria-label="Sort" aria-haspopup="true"></button><div id="spop" class="pop" hidden></div>
     <select id="sort" aria-label="Sort" hidden><option value="listed:desc">Newest</option><option value="price:asc">Cheapest</option><option value="price:desc">Priciest</option><option value="artist:asc">Artist A–Z</option><option value="label:asc">Label A–Z</option></select>
@@ -594,7 +638,7 @@ function unkeep(id){
   saveKept();renderKept();star(id);
 }
 // ↺ in the removed list
-function restore(n){
+function keepAgain(n){
   const x=removed[n];if(!x||x===ghost)return;
   if(view==='kept'&&trash&&n===ki)return keep();
   snap();removed=removed.filter(r=>r!==x);if(!kept.some(k=>k.id===x.id))kept=[...kept,x];if(view==='kept'&&trash&&n<ki)ki--;
@@ -623,7 +667,7 @@ function show(n,auto=false,track=0){
   cur=-1;savePos();
   const l=shown,r=l.release,words=l.src?l.note:l.comments;
   $('meta').innerHTML=`<img id="art" alt=""${r.thumbnail?` src="${esc(r.thumbnail)}"`:''}><div>
-    <div class="dim sub">${view==='kept'?`${trash?'Removed':'Kept'} ${ki+1} / ${klist().length}`:`Record ${i+1} / ${items.length}${page<pages||queue.length?'+':''}`} · <span id="kst">${isKept(l)?'★ Kept':'☆ Not kept'}</span></div>
+    <div class="dim sub">${view==='kept'?`${trash?'Removed':'Kept'} ${ki+1} / ${klist().length}`:`Record ${i+1} / ${items.length}${page<pages||queue.length?'+':''}`} · <span id="kst" title="Keep / unkeep (S)">${isKept(l)?'★ Kept':'☆ Not kept'}</span></div>
     <h2 class="nc">${esc(title(l))}</h2>
     <div class="sub">${esc([r.format,r.year,r.catalog_number].filter(Boolean).join(' · '))}<span class="dim" id="genres"></span></div>
     ${l.src?`<div class="sub" id="fs">Checking prices…</div>`:`<div class="sub">Media ${esc(l.condition)} · Sleeve ${esc(l.sleeve_condition||'n/a')}</div>`}
@@ -683,14 +727,15 @@ let yt=null,ready=false,want=null,cur=-1,vids=[],hq=load('hq',false);
 const note=t=>{$('note').textContent=t;$('note').hidden=!t};
 const live=()=>ready&&cur>=0;
 // seeking a video that hasn't started yet stalls YouTube for ~10 s and then plays from 0, so a jump made while loading waits for playback
-let pend=null;
+let pend=null,hold=false; // hold: pause once it starts (taking over a paused track from another device)
 const started=()=>live()&&yt.getDuration()>0&&[1,2].includes(yt.getPlayerState());
-const jumpTo=p=>{if(!live())return;if(started())yt.seekTo(yt.getDuration()*p,true);else pend=p};
+const jumpTo=p=>{if(remote())return rtCmd({a:'jump',p});if(!live())return;if(started())yt.seekTo(yt.getDuration()*p,true);else pend=p};
 function play(k){
   if(k<0||k>=vids.length)return;
-  cur=k;pend=null;savePos();
+  cur=k;pend=null;hold=false;savePos();
   for(const r of $('vids').children)r.classList.toggle('on',+r.dataset.k===k);
   $('vids').children[k]?.scrollIntoView({block:'nearest'});
+  if(quiet()){if(ready)yt.stopVideo();$('box').classList.add('idle');return} // another device plays: only show which track
   note('');$('box').classList.remove('idle');
   if(ready)yt.loadVideoById(vids[k].id);else want=vids[k].id;
 }
@@ -708,9 +753,10 @@ function fit(){
 }
 const boxObs=new ResizeObserver(fit);boxObs.observe($('box'));
 function stateText(){
-  if(!ready)return;
-  const s=yt.getPlayerState();
-  $('state').textContent=(s===1?'▶ Playing':s===3?'… Loading':s===2?'❚❚ Paused':'■ Stopped')+(yt.isMuted()?' · Mute':'');
+  const o=quiet()&&RT.last; // another device plays: its state
+  if(!o&&!ready)return;
+  const s=o?o.ps:yt.getPlayerState(),mu=o?o.mu:yt.isMuted();
+  $('state').textContent=(s===1?'▶ Playing':s===3?'… Loading':s===2?'❚❚ Paused':'■ Stopped')+(mu?' · Mute':'');
 }
 window.onYouTubeIframeAPIReady=()=>{
   yt=new YT.Player('yt',{width:256,height:144,host:'https://www.youtube-nocookie.com',
@@ -720,6 +766,7 @@ window.onYouTubeIframeAPIReady=()=>{
       onStateChange:e=>{
         if(e.data===1)try{yt.unloadModule('captions');yt.unloadModule('cc')}catch{} // captions off even if YouTube remembers them on
         if(e.data===1&&pend!=null&&cur>=0){const p=pend;pend=null;yt.seekTo(yt.getDuration()*p,true)}
+        if(e.data===1&&hold){hold=false;yt.pauseVideo()}
         if(e.data===0&&cur>=0)next();
         stateText();
       },
@@ -732,19 +779,22 @@ window.onYouTubeIframeAPIReady=()=>{
 };
 const tm=s=>{s=Math.max(0,s|0);return String(s/60|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
 const clock=setInterval(()=>{
-  if(!live())return;
-  const t=yt.getCurrentTime?.()||0,d=yt.getDuration?.()||0;
+  tick();
+  const o=quiet()&&RT.last;
+  if(!o&&!live())return;
+  const t=o?elapsed(o):yt.getCurrentTime?.()||0,d=o?o.d:yt.getDuration?.()||0;
   $('fill').style.transform=`scaleX(${d?Math.min(1,t/d):0})`;$('tnow').textContent=tm(t);$('tdur').textContent=tm(d);
 },250);
 $('track').onclick=e=>{const r=$('track').getBoundingClientRect();jumpTo((e.clientX-r.left)/r.width)};
-$('cover').onclick=()=>act('toggle');
+$('cover').onclick=$('state').onclick=()=>act('toggle');
+$('meta').addEventListener('click',e=>{if(e.target.id==='kst')act('keep')});
 
 /* ---------- keys ---------- */
 const seek=d=>{if(started())yt.seekTo(Math.max(0,yt.getCurrentTime()+d),true)};
 const A={
   down:()=>show(at()+1),up:()=>show(at()-1),
   back5:()=>seek(-5),fwd5:()=>seek(5),
-  toggle:()=>{if(live())yt.getPlayerState()===1?yt.pauseVideo():yt.playVideo()},
+  toggle:()=>{if(!live())return;if($('box').classList.contains('idle'))return play(cur);yt.getPlayerState()===1?yt.pauseVideo():yt.playVideo()}, // idle: the track was playing on another device
   ptrack:()=>play(cur-1),ntrack:()=>play(cur+1),
   keep,
   open:()=>{if(shown)window.open(url(shown),'_blank','noopener')},
@@ -761,7 +811,8 @@ $('keys').innerHTML='<h3>Keys</h3>'+STRIP.map(([c,a,w,t])=>`<div class="krow" ti
 rowLabels(rowChars); // fill the Seek key now that it exists
 $('qd').textContent=hq?'Full':'144p';
 function act(a){
-  A[a]?.();
+  if(remote()&&a!=='quality'&&a!=='open')rtCmd({a});else A[a]?.(); // these two stay on this device
+
   const b=$('keys').querySelector(`[data-f="${/^j\d+$/.test(a)?'jump':a}"]`);
   if(b){b.classList.add('hit');setTimeout(()=>b.classList.remove('hit'),130)}
 }
@@ -776,7 +827,7 @@ document.addEventListener('keydown',e=>{
     return;
   }
   if($('guide').open)return;
-  if((e.ctrlKey||e.metaKey)&&!e.altKey&&/^[zy]$/i.test(e.key)){e.preventDefault();return undo(e.key.toLowerCase()==='z'&&!e.shiftKey)}
+  if((e.ctrlKey||e.metaKey)&&!e.altKey&&/^[zy]$/i.test(e.key)){e.preventDefault();const b=e.key.toLowerCase()==='z'&&!e.shiftKey;return remote()?rtCmd({a:'undo',b}):undo(b)}
   if(e.ctrlKey||e.metaKey||e.altKey)return;
   const r=ROW.indexOf(e.code),a=r>=0?'j'+r:KEY[e.key.length===1?e.key.toLowerCase():e.key];
   if(!a)return;
@@ -851,9 +902,12 @@ function srcUI(){
 // from: a saved position to return to (only used when the page opens), else start at the top
 function dig(from){
   srcUI();
-  src=parseSource($('seller').value);
-  if(!src)return msg('Type a seller name, or paste a Discogs link: seller, artist, label, album (master), list, wantlist, collection or search.',true);
+  const s=parseSource($('seller').value);
+  if(!s)return msg('Type a seller name, or paste a Discogs link: seller, artist, label, album (master), list, wantlist, collection or search.',true);
   if(!$('tok').value.trim())return openGuide();
+  // another device plays: it digs, and this one follows when its state comes back
+  if(remote()&&!RT.applying)return rtCmd({a:'dig',raw:$('seller').value.trim(),f:{sort:$('sort').value,genre:[...gsel],min:$('min').value,max:$('max').value,vinyl:$('vinyl').checked,hasvinyl:$('hasvinyl').checked}});
+  src=s;src.raw=$('seller').value.trim();
   f={sort:$('sort').value,genre:[...gsel],min:$('min').value,max:$('max').value,vinyl:$('vinyl').checked,hasvinyl:$('hasvinyl').checked};
   save('seller',$('seller').value);save('tok',$('tok').value.trim());save('prefs',{...prefs,...f});save('sort:'+src.t,f.sort);
   useScene(src);Object.assign(sc,{f,at:Date.now()});putScene();
@@ -868,15 +922,21 @@ function dig(from){
 $('go').onclick=()=>dig();
 // changing a filter or the sort reloads from the start; filters never touch the kept list
 for(const k of ['sort','min','max','vinyl','hasvinyl'])$(k).addEventListener('change',e=>{e.target.blur();if(src)$('go').click()});
-$('list').onclick=e=>{const r=e.target.closest('[data-k]');if(r){view='rec';show(+r.dataset.k)}};
-$('vids').onclick=e=>{const r=e.target.closest('[data-k]');if(r)play(+r.dataset.k)};
+$('list').onclick=e=>{const r=e.target.closest('[data-k]');if(!r)return;if(remote())return rtCmd({a:'rec',id:items[+r.dataset.k].id});view='rec';show(+r.dataset.k)};
+$('vids').onclick=e=>{const r=e.target.closest('[data-k]');if(r)remote()?rtCmd({a:'trk',k:+r.dataset.k}):play(+r.dataset.k)};
+$('fbtn').onclick=()=>$('fbtn').setAttribute('aria-expanded',document.body.classList.toggle('fo'));
+$('count').onclick=()=>document.body.classList.remove('kt'); // the Records / Kept tabs (phone layout)
+$('kh').onclick=e=>{if(!e.target.closest('button'))document.body.classList.add('kt')};
 // ✕ removes, ↗ opens on Discogs, the rest of the row plays it here and ↑/↓ then walk the kept list
+function clearRemoved(){snap();if(removed.includes(ghost))bury();removed=[];if(trash&&view==='kept')ki=-1;saveKept();renderKept()}
 $('kept').onclick=e=>{
-  const b=e.target.closest('button');
-  if(b?.id==='clr'){snap();if(removed.includes(ghost))bury();removed=[];if(trash&&view==='kept')ki=-1;saveKept();return renderKept()}
-  if(b&&'back' in b.dataset)return restore(+b.dataset.back);
-  if(b)return unkeep(b.dataset.id);
-  const r=!e.target.closest('a')&&e.target.closest('[data-n]');if(r){view='kept';show(+r.dataset.n)}
+  const b=e.target.closest('button'),rm=remote();
+  if(b?.id==='clr')return rm?rtCmd({a:'clr'}):clearRemoved();
+  if(b&&'back' in b.dataset)return rm?rtCmd({a:'back',id:removed[+b.dataset.back]?.id}):keepAgain(+b.dataset.back);
+  if(b)return rm?rtCmd({a:'unkeep',id:b.dataset.id}):unkeep(b.dataset.id);
+  const r=!e.target.closest('a')&&e.target.closest('[data-n]');if(!r)return;
+  if(rm)return rtCmd({a:'kid',id:klist()[+r.dataset.n]?.id,trash});
+  view='kept';show(+r.dataset.n);
 };
 $('trash').onclick=()=>{if(ghost)bury();trash=!trash;if(view==='kept')ki=klist().findIndex(k=>k.l===shown);renderKept()};
 
@@ -907,15 +967,17 @@ $('hpop').onclick=e=>{
   const r=e.target.closest('[data-key]');if(!r)return;
   const s=scenes[r.dataset.key];shut();
   if(s===sc&&src)return;
-  $('seller').value=s.raw;save('seller',s.raw);srcUI();
-  const v=s.f;
-  if(v){
-    if([...$('sort').options].some(o=>o.value===v.sort))$('sort').value=v.sort;
-    $('min').value=v.min;$('max').value=v.max;$('vinyl').checked=v.vinyl;$('hasvinyl').checked=v.hasvinyl;gsel=[...v.genre||[]];genreUI();
-  }
-  dig(s.pos);
+  fill(s.raw,s.f);dig(s.pos);
 };
 
+// put a source and its filters into the controls (a list dug before, or the playing device's)
+function fill(raw,v){
+  $('seller').value=raw;save('seller',raw);srcUI();
+  if(v){
+    if([...$('sort').options].some(o=>o.value===v.sort))$('sort').value=v.sort;
+    $('min').value=v.min??'';$('max').value=v.max??'';$('vinyl').checked=!!v.vinyl;$('hasvinyl').checked=!!v.hasvinyl;gsel=Array.isArray(v.genre)?v.genre.filter(x=>typeof x==='string'):[];genreUI();
+  }
+}
 // sort: a menu over the hidden <select>, which keeps the value the rest of the page reads
 function sortUI(){$('sortb').textContent=$('sort').selectedOptions[0]?.text||'';$('sortb').disabled=$('sort').disabled}
 popup($('sortb'),$('spop'),()=>{
@@ -983,6 +1045,205 @@ for(const s of document.querySelectorAll('.split')){
 }
 function saveLayout(){const o={};for(const v of LAYOUT){const x=root.style.getPropertyValue(v);if(x)o[v]=x}save('layout',o)}
 
+/* ---------- linked devices ----------
+   Every Seller dig open with the same Discogs token joins one room, named by a one-way hash of the token: the token itself is
+   never sent. One device plays; the others show what it plays and send it whatever you tap or press there. Peers connect
+   directly (WebRTC via Trystero; public Nostr relays carry the handshake) and every message also goes through those relays,
+   AES-GCM encrypted with a key from another hash of the token, so a phone on mobile data that can't connect directly still
+   works. Same design as Sbírka's rooms. */
+const TRYSTERO='https://cdn.jsdelivr.net/npm/trystero@0.26.0/+esm';
+let RT=null,unlinked=false; // unlinked: "Unlink this device" for this visit; a new visit links again
+const quiet=()=>!!RT&&RT.out!==RT.me; // not the playing device (or not decided yet): nothing plays here
+const remote=()=>!!RT&&!!RT.out&&RT.out!==RT.me; // another device plays: send it what you do
+const rtCmd=d=>rtSend('cmd',d,RT.out);
+const DEV=(u=>(/Android/.test(u)?'Android':/iPhone|iPad/.test(u)?'iPhone':/Mac/.test(u)?'Mac':/Windows/.test(u)?'Windows':/Linux/.test(u)?'Linux':'Device')
+  +(/Edg\//.test(u)?' · Edge':/Firefox\//.test(u)?' · Firefox':/Chrome\//.test(u)?' · Chrome':/Safari\//.test(u)?' · Safari':''))(navigator.userAgent);
+const sha=s=>crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));
+const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+const b64=u=>{let t='';for(const x of u)t+=String.fromCharCode(x);return btoa(t)},unb64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+const strip=({l,...k})=>k; // a kept row without its record copy: small enough for the relays
+const hello=()=>({since:RT.since,name:DEV});
+// where the playing device's track is now, from its last report, counted from when that arrived (device clocks differ)
+const elapsed=o=>Math.min(o.d||Infinity,(o.t||0)+(o.ps===1?(Date.now()-RT.lastAt)/1000:0));
+async function link(){
+  const t=$('tok').value.trim(),room=t&&!unlinked&&crypto.subtle?hex(await sha('seller-dig/room/'+t)):null;
+  if((RT?.room??null)===room)return devUI();
+  unlink();devUI();
+  if(!room)return;
+  let T,key,aes,topic;
+  try{[T,key,aes,topic]=await Promise.all([import(TRYSTERO),sha('seller-dig/key/'+t),sha('seller-dig/aes/'+t),sha('seller-dig/topic/'+t)])}
+  catch{return msg('Linking devices didn’t start (offline?). This one plays on its own.',true)}
+  if(RT||$('tok').value.trim()!==t||unlinked)return; // changed meanwhile
+  const r=T.joinRoom({appId:'seller-dig',password:hex(key)},room);
+  const R=RT={room,r,T,me:hex(crypto.getRandomValues(new Uint8Array(6))),since:Date.now(),seq:0,ep:0,out:null,peers:{},dup:new Set(),
+    key:await crypto.subtle.importKey('raw',aes,'AES-GCM',false,['encrypt','decrypt']),topic:hex(topic),sub:'sd'+hex(crypto.getRandomValues(new Uint8Array(8))),
+    socks:new WeakSet(),timers:[],last:null,lastAt:0,sig:null,ks:null,sent:0,applying:false,merged:new Set()};
+  R.act=r.makeAction('m');R.act.onMessage=m=>recv(m);
+  r.onPeerJoin=()=>rtSend('here',hello());
+  const beat=()=>{if(RT===R){rtSend('here',hello());gone()}}; // presence over the relays too, so blocked peers are found
+  R.timers.push(setTimeout(beat,1500),setTimeout(beat,4000),setInterval(beat,10000),
+    setTimeout(()=>{ // nobody else answered: this device plays (and starts what it was about to play)
+      if(RT!==R||R.out)return;
+      R.out=R.me;devUI();if(cur>=0&&vids.length&&!(ready&&[1,3].includes(yt.getPlayerState())))play(cur);
+    },4500));
+  devUI();
+}
+function unlink(){
+  const R=RT;if(!R)return;
+  rtSend('bye');
+  setTimeout(()=>{for(const so of relaySocks(R))try{so.send(JSON.stringify(['CLOSE',R.sub]))}catch{}},1000);
+  for(const t of R.timers){clearTimeout(t);clearInterval(t)}
+  try{R.r.leave()}catch{}
+  RT=null;delete $('box').dataset.on;stateText();devUI();
+}
+addEventListener('pagehide',()=>{if(RT)rtSend('bye')});
+function rtSend(t,d,to){const R=RT;if(!R)return;const m={f:R.me,s:++R.seq,t,d};if(to)m.to=to;try{R.act.send(m)}catch{}relayPub(R,m)}
+// the relay path: Trystero's own Nostr relay sockets, ephemeral events, only readable with the token
+function relaySocks(R){
+  const out=[];
+  for(const so of Object.values(R.T.getRelaySockets?.()||{})){
+    if(!so||so.readyState!==1)continue;
+    if(!R.socks.has(so)){R.socks.add(so);so.addEventListener('message',relayIn);so.send(R.T.subscribe(R.sub,R.topic))}
+    out.push(so);
+  }
+  return out;
+}
+async function relayIn(e){
+  const R=RT;if(!R)return;let a;try{a=JSON.parse(e.data)}catch{return}
+  if(!Array.isArray(a)||a[0]!=='EVENT'||a[1]!==R.sub||typeof a[2]?.content!=='string')return;
+  const[iv,ct]=a[2].content.split('.');if(!ct)return;
+  try{recv(JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(iv)},R.key,unb64(ct)))))}catch{}
+}
+async function relayPub(R,m){
+  try{
+    const iv=crypto.getRandomValues(new Uint8Array(12)),ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},R.key,new TextEncoder().encode(JSON.stringify(m))));
+    const ev=await R.T.createEvent(R.topic,b64(iv)+'.'+b64(ct));
+    for(const so of relaySocks(R))try{so.send(ev)}catch{}
+  }catch{}
+}
+function recv(m){
+  const R=RT;
+  if(!R||!m||typeof m!=='object'||typeof m.f!=='string'||m.f===R.me||typeof m.t!=='string'||(m.to&&m.to!==R.me))return;
+  const key=m.f+':'+m.s;if(R.dup.has(key))return; // the same message comes both directly and through a relay
+  R.dup.add(key);if(R.dup.size>600)R.dup.delete(R.dup.values().next().value);
+  const d=m.d&&typeof m.d==='object'?m.d:{};
+  if(m.t==='bye'){delete R.peers[m.f];return gone()}
+  const isNew=!R.peers[m.f],p=R.peers[m.f]??={};
+  p.seen=Date.now();if(typeof d.since==='number')p.since=d.since;if(typeof d.name==='string')p.name=d.name.slice(0,40);
+  if(isNew){if(R.out===R.me)R.sig=R.ks=null;rtSend('here',hello());devUI()} // the newcomer gets the whole state on the next tick
+  if(m.t==='st')gotSt(m.f,d);
+  if(m.t==='cmd'&&R.out===R.me&&typeof d.a==='string')doCmd(d);
+  if(m.t==='out'&&typeof d.id==='string'&&typeof d.ep==='number'&&d.ep>R.ep){R.ep=d.ep;setOut(d.id)}
+}
+// is x (switch count e, here since `since`) the better claim to play? the latest switch wins, then whoever was here first
+function claim(x,e,since){
+  const R=RT;if(!R.out)return true;
+  const ms=R.out===R.me?R.since:R.peers[R.out]?.since??Infinity;
+  return e>R.ep||e===R.ep&&(since<ms||since===ms&&x<R.out);
+}
+function gotSt(x,s){
+  const R=RT;if(typeof s.ep!=='number')return;
+  if(x!==R.out){
+    if(!claim(x,s.ep,+s.since)){if(R.out===R.me)R.sig=null;return} // I play and rank higher: my next report settles it
+    R.out=x;yieldOut();devUI();
+  }
+  R.ep=Math.max(R.ep,s.ep);R.last=s;R.lastAt=Date.now();
+  applySt(s);stateText();
+}
+function yieldOut(){pend=null;hold=false;if(ready)yt.stopVideo();$('box').classList.add('idle')}
+// tap a device in the ♪ menu: it plays from where the old one was
+function pick(id){RT.ep++;rtSend('out',{id,ep:RT.ep});setOut(id)}
+function setOut(id){
+  const R=RT,was=R.out===R.me;R.out=id;R.sig=R.ks=null;
+  if(id!==R.me)yieldOut();
+  else if(!was){const o=R.last;if(o&&cur>=0&&vids.length&&[1,2,3].includes(o.ps)){const t=elapsed(o);play(cur);pend=o.d?Math.min(.99,t/o.d):null;hold=o.ps===2}}
+  stateText();devUI();
+}
+// drop devices that went quiet; if the playing one left, the one here longest takes over (paused: press play)
+function gone(){
+  const R=RT;if(!R)return;
+  for(const[k,p]of Object.entries(R.peers))if(Date.now()-p.seen>25000)delete R.peers[k];
+  if(R.out&&R.out!==R.me&&!R.peers[R.out]){
+    R.out=[[R.me,R.since],...Object.entries(R.peers).map(([k,p])=>[k,p.since??Infinity])].sort((a,b)=>a[1]-b[1]||(a[0]<b[0]?-1:1))[0][0];
+    R.sig=R.ks=null;stateText();
+  }
+  devUI();
+}
+// the playing device reports its state when it changes, and every 5 s while playing (also how others follow the time)
+function tick(){
+  const R=RT;if(!R||R.out!==R.me)return;
+  const ps=ready?yt.getPlayerState():-1,now=Date.now(),
+    s={k:src?digKey():null,raw:src?.raw||'',f,view,trash,id:shown?.id??null,i:at(),cur,ps,mu:!!ready&&yt.isMuted(),ep:R.ep,since:R.since,sk:sc?.k??null},
+    sig=JSON.stringify(s),ks=JSON.stringify([sc?.k,kept.map(k=>k.id),removed.map(k=>k.id),ghost?.id]);
+  if(sig===R.sig&&ks===R.ks&&!(ps===1&&now-R.sent>5000))return;
+  if(ks!==R.ks)Object.assign(s,{kept:kept.map(strip),removed:removed.map(strip),g:ghost?.id??null});
+  s.t=live()?yt.getCurrentTime():0;s.d=live()?yt.getDuration():0;
+  R.sig=sig;R.ks=ks;R.sent=now;rtSend('st',s);
+}
+// a device that doesn't play follows the one that does: same list, same record and track, same kept list
+function applySt(s){
+  RT.applying=true;
+  try{
+    if(typeof s.raw==='string'&&s.raw&&s.k!==digKey()&&s.f&&typeof s.f==='object'){
+      fill(s.raw,s.f);dig(s.view==='rec'&&s.id!=null?{k:s.k,id:s.id,i:s.i|0,t:s.cur|0}:null);
+    }
+    if(Array.isArray(s.kept)&&Array.isArray(s.removed)&&sc&&sc.k===s.sk)adopt(s);
+    nav(s);
+  }finally{RT.applying=false}
+}
+const okK=k=>k&&typeof k==='object'&&k.id!=null&&typeof k.d==='string'&&/^https:\/\/www\.discogs\.com\//.test(k.uri);
+console.assert(okK({id:1,d:'x',uri:'https://www.discogs.com/sell/item/1'})&&!okK({id:1,d:'x',uri:'javascript:alert(1)'})&&!okK({id:1,uri:'https://www.discogs.com/'}),'okK');
+function adopt(s){
+  const mine=[...kept,...removed],back=k=>({...k,l:mine.find(m=>m.id===k.id)?.l}),K=s.kept.filter(okK).map(back),Rm=s.removed.filter(okK).map(back);
+  // the first time: records kept only on this device go to the playing one too, so linking never loses them
+  let extra=[];
+  if(!RT.merged.has(sc.k)){RT.merged.add(sc.k);extra=kept.filter(k=>k!==ghost&&![...K,...Rm].some(x=>x.id===k.id));if(extra.length)rtCmd({a:'add',ks:extra.map(strip)})}
+  kept=[...K,...extra];removed=Rm;ghost=[...K,...Rm].find(k=>k.id===s.g)||null;
+  saveKept();renderKept();renderList();if(shown)star(shown.id);
+}
+function nav(s){
+  if(s.id==null)return;
+  if(!!s.trash!==trash){trash=!!s.trash;renderKept()}
+  const v=s.view==='kept'?'kept':'rec';
+  if(view===v&&shown&&String(shown.id)===String(s.id)){if(s.cur!==cur&&s.cur>=0&&s.cur<vids.length)play(s.cur);return}
+  const n=(v==='kept'?klist():items).findIndex(x=>String(x.id)===String(s.id));
+  if(n>=0){view=v;return show(n,false,s.cur|0)}
+  if(v==='rec'&&src){resume={k:digKey(),id:s.id,i:s.i|0,t:s.cur|0};pump()} // not loaded here yet: keep loading until it is
+}
+// what another device asked the playing one to do
+function doCmd(d){
+  const a=d.a,byId=(ls,id)=>ls.findIndex(x=>String(x.id)===String(id));
+  if(a==='rec'){const k=byId(items,d.id);if(k>=0){view='rec';show(k)}}
+  else if(a==='trk')play(d.k|0);
+  else if(a==='kid'){if(!!d.trash!==trash){if(ghost)bury();trash=!!d.trash;renderKept()}const n=byId(klist(),d.id);if(n>=0){view='kept';show(n)}}
+  else if(a==='unkeep')unkeep(d.id);
+  else if(a==='back'){const n=byId(removed,d.id);if(n>=0)keepAgain(n)}
+  else if(a==='clr')clearRemoved();
+  else if(a==='jump'&&isFinite(d.p))jumpTo(Math.min(1,Math.max(0,+d.p)));
+  else if(a==='undo')undo(!!d.b);
+  else if(a==='dig'&&typeof d.raw==='string'){fill(d.raw,d.f);dig()}
+  else if(a==='add'&&Array.isArray(d.ks)){const n=d.ks.filter(k=>okK(k)&&!kept.some(x=>x.id===k.id));if(n.length){snap();kept=[...kept,...n];saveKept();renderKept();renderList()}}
+  else if(A[a]&&a!=='quality'&&a!=='open')act(a);
+}
+// the ♪ button: where it plays; its menu lists the linked devices
+function devUI(){
+  const b=$('dev'),R=RT,peers=R?Object.keys(R.peers):[],name=id=>id===R.me?DEV+' (this one)':R.peers[id]?.name||'Another device';
+  b.classList.toggle('off',!R);
+  b.textContent=!R?(unlinked?'♪ Unlinked':'♪ …'):'♪ '+(!R.out?'…':R.out===R.me?'Here':R.peers[R.out]?.name||'Other')+(peers.length?' · '+(peers.length+1):'');
+  if(R&&quiet()&&R.out)$('box').dataset.on='Playing on '+(R.peers[R.out]?.name||'another device');else delete $('box').dataset.on;
+  if($('dpop').hidden)return;
+  const h=R?'<h3>Plays on</h3>'+[R.me,...peers].map(id=>`<div class="row${id===R.out?' on':''}" data-dev="${esc(id)}"><span class="t nc">${id===R.out?'♪ ':''}${esc(name(id))}</span><i class="lead"></i><span class="n">${id===R.out?'playing':'play here'}</span></div>`).join('')
+      +'<p class="dim nc">Every Seller dig open with your Discogs token links up here. One device plays, the others control it. Tap a device to play on it. Only a one-way hash of the token is used to find each other.</p><button id="unlink">Unlink this device</button>'
+    :`<p class="dim nc">${unlinked?'This device plays on its own.':$('tok').value.trim()?'Linking…':'Add a Discogs token to link your devices.'}</p>`+(unlinked?'<button id="unlink">Link devices</button>':'');
+  if(h!==$('dpop').dataset.h)$('dpop').innerHTML=$('dpop').dataset.h=h; // only on a change: redrawing under a tap loses the tap
+}
+popup($('dev'),$('dpop'),devUI);
+$('dpop').onclick=e=>{
+  if(e.target.closest('#unlink')){unlinked=!unlinked;shut();return link()}
+  const r=e.target.closest('[data-dev]');if(r&&RT){shut();if(r.dataset.dev!==RT.out)pick(r.dataset.dev)}
+};
+$('tok').addEventListener('change',link);
+
 count();srcUI();
 {const s=parseSource($('seller').value);if(s)useScene(s);else renderKept()}
 /* ---------- token guide ---------- */
@@ -1004,14 +1265,14 @@ async function saveTok(){
   const r=await fetch('https://api.discogs.com/oauth/identity',{headers:{Authorization:'Discogs token='+t}}).catch(()=>null);
   if(!r?.ok){$('gmsg').textContent='Discogs didn’t accept that. Copy the token again and paste it here.';$('gmsg').className='err';return}
   const me=await r.json().catch(()=>({}));
-  $('tok').value=t;save('tok',t);$('guide').close();tokUI();
+  $('tok').value=t;save('tok',t);$('guide').close();tokUI();link();
   if(parseSource($('seller').value))$('go').click();
   else{msg(`Token works${me.username?' (logged in as '+me.username+')':''}. Now enter a seller or paste a Discogs link.`);$('seller').focus()}
 }
 $('gsave').onclick=saveTok;
 $('gtok').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();saveTok()}});
 $('gtok').addEventListener('paste',()=>setTimeout(saveTok)); // pasting is enough, no extra click
-tokUI();
+tokUI();link();
 msg(hasTok()?'Ready.':'No Discogs token yet: press Get token.');
 // pick up where you left off: same source and filters, open at the saved record and track
 if(hasTok()&&parseSource($('seller').value))dig(load('pos',null));
