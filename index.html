@@ -590,7 +590,7 @@ function renderKept(){
   const ks=trash?removed:kept;
   $('kt').textContent=trash?'Removed':'Kept';$('kn').textContent=settled()[trash?1:0].length;
   $('trash').classList.toggle('pri',trash);$('cartall').hidden=$('cpy').hidden=$('csv').hidden=trash;
-  $('kept').innerHTML=ks.length?ks.map((k,n)=>`<div class="row${k===ghost?' gone':''}" data-n="${n}"><span class="t nc" title="${esc(k.d)}">${esc(k.d)}</span><i class="lead"></i><span class="n">${esc(k.p)}</span>${canCart(k)?`<a class="go bg" href="${cartUrl(k)}" target="_blank" rel="noopener" title="Add to cart" aria-label="Add to cart">${CART}</a>`:''}<a class="go bg" href="${esc(k.uri)}" target="_blank" rel="noopener" title="Open on Discogs">↗</a>${trash?`<button data-back="${n}" title="Keep again" aria-label="Keep again">↺</button>`:`<button data-id="${esc(k.id)}" aria-label="Remove">✕</button>`}</div>`).join('')+(trash?'<button id="clr">Clear</button>':'')
+  $('kept').innerHTML=ks.length?ks.map((k,n)=>`<div class="row${k===ghost?' gone':''}" data-n="${n}"><span class="t nc" title="${esc(k.d)}">${esc(k.d)}</span><i class="lead"></i><span class="n">${esc(k.p)}</span>${canCart(k)?`<a class="go" href="${cartUrl(k)}" target="_blank" rel="noopener" title="Add to cart" aria-label="Add to cart">${CART}</a>`:''}<a class="go" href="${esc(k.uri)}" target="_blank" rel="noopener" title="Open on Discogs">↗</a>${trash?`<button data-back="${n}" title="Keep again" aria-label="Keep again">↺</button>`:`<button data-id="${esc(k.id)}" aria-label="Remove">✕</button>`}</div>`).join('')+(trash?'<button id="clr">Clear</button>':'')
     :`<p class="empty">${trash?'Nothing removed.':'Press S to keep the current record.'}</p>`;
   mark();
 }
@@ -681,7 +681,7 @@ function show(n,auto=false,track=0){
     <div class="sub">${esc([r.format,r.year,r.catalog_number].filter(Boolean).join(' · '))}<span class="dim" id="genres"></span></div>
     ${l.src?`<div class="sub" id="fs">Checking prices…</div>`:`<div class="sub">Media ${esc(l.condition)} · Sleeve ${esc(l.sleeve_condition||'n/a')}</div>`}
     ${words?`<div class="dim nc sub">“${esc(words)}”</div>`:''}
-    <div class="links"><span class="price" id="pr"${l.src?' title="Median of the lowest asking price of each pressing for sale"':''}>${esc(priceText(l)||'… EUR')}</span><a class="bg" href="${esc(url(l))}" target="_blank" rel="noopener">${l.src?'Buy':'Listing'} ↗</a><a href="${esc(relUrl(l))}" target="_blank" rel="noopener">Release ↗</a>${canCart(l)?`<a class="bg" href="${cartUrl(l)}" target="_blank" rel="noopener" title="Add to cart" aria-label="Add to cart">Cart ${CART}</a>`:''}</div></div>`;
+    <div class="links"><span class="price" id="pr"${l.src?' title="Median of the lowest asking price of each pressing for sale"':''}>${esc(priceText(l)||'… EUR')}</span><a href="${esc(url(l))}" target="_blank" rel="noopener">${l.src?'Buy':'Listing'} ↗</a><a href="${esc(relUrl(l))}" target="_blank" rel="noopener">Release ↗</a>${canCart(l)?`<a href="${cartUrl(l)}" target="_blank" rel="noopener" title="Add to cart">Cart ↗</a>`:''}</div></div>`;
   $('art').onerror=()=>{$('art').removeAttribute('src');cache[r.id]?.v&&coverFrom(cache[r.id].v)}; // broken image: hide it, use the release's
   if(l.med)paintPrice(l);
   mark();pump();
@@ -950,30 +950,36 @@ $('kept').onclick=e=>{
   if(rm)return rtCmd({a:'kid',id:klist()[+r.dataset.n]?.id,trash});
   view='kept';show(+r.dataset.n);
 };
-// listing and cart links open behind this page, so you can click several in a row: the click is replayed as a Ctrl+click.
+// ↗ and the cart in the kept list open behind this page, so you can click several in a row: the click is replayed as a Ctrl+click.
 // shortcut: Chrome and Edge ignore that and switch to the new tab (there, hold Ctrl yourself); only an extension could avoid it
-document.addEventListener('click',e=>{
-  const a=e.target.closest('a.bg');if(!a||!e.isTrusted||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+$('kept').addEventListener('click',e=>{
+  const a=e.target.closest('a.go');if(!a||!e.isTrusted||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
   e.preventDefault();a.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:window,ctrlKey:true,metaKey:true}));
 });
-// Discogs adds one listing per page load and a click may open one tab, so a single tab goes through them all and ends on the cart.
+// Discogs adds one listing per page load, so one tab goes through them all and ends on the cart.
 // Its document is readable while blank and not once Discogs has answered: that is how we know when to send the next one.
+// Some Discogs answers (its bot check) cut the tab off from this page: it then reads as closed, and the next listing needs a new tab.
+// The browser may block that one, so what was sent is remembered and another press carries on from there.
 // shortcut: whether Discogs took a listing (sold? logged out?) can't be read from here; the cart tab shows it
+const carted=new Set();
 $('cartall').onclick=async()=>{
   const ks=settled()[0].filter(canCart);if(!ks.length)return msg('No seller listings in the kept list to add to the cart.',true);
-  const w=window.open('about:blank');if(!w)return msg('The browser blocked the cart tab. Allow pop-ups for this page.',true);
   const blank=()=>{try{return!!w.document}catch{return false}},until=async t=>{while(!w.closed&&!t())await wait(200)};
+  let w=null,cut=true,why='';
   $('cartall').disabled=true;
-  let n=0;
-  for(const k of ks){
-    if(n){w.location.replace('about:blank');await until(blank)}
-    if(w.closed)break;
-    w.location.replace(cartUrl(k));await until(()=>!blank());
-    if(w.closed)break;
-    msg(`Adding to cart: ${++n} / ${ks.length}…`);
+  for(const k of ks.filter(k=>!carted.has(k.id))){
+    if(cut){
+      if(w)await wait(1500); // let the tab that was cut off finish adding its listing
+      w=window.open('about:blank');if(!w){why='Press the cart again for the rest, or allow pop-ups for this page.';break}
+    }else{w.location.replace('about:blank');await until(blank)}
+    if(w.closed){why='The cart tab was closed. Press the cart again for the rest.';break}
+    w.location.replace(cartUrl(k));await until(()=>!blank());await wait(300); // Edge reports a cut-off tab a moment late
+    cut=w.closed;carted.add(k.id);
+    msg(`Adding to cart: ${ks.filter(k=>carted.has(k.id)).length} / ${ks.length}…`);
   }
   $('cartall').disabled=false;
-  n<ks.length?msg(`Cart tab closed after ${n} of ${ks.length} listings.`,true):msg(`Sent ${n} listing${n===1?'':'s'} to your cart. Check the cart tab: sold ones aren't added.`);
+  if(why)return msg(`Sent ${ks.filter(k=>carted.has(k.id)).length} of ${ks.length} to your cart. ${why}`,true);
+  carted.clear();msg(`Sent ${ks.length} listing${ks.length===1?'':'s'} to your cart. Check the cart tab: sold ones aren't added.`);
 };
 $('trash').onclick=()=>{if(ghost)bury();trash=!trash;if(view==='kept')ki=klist().findIndex(k=>k.l===shown);renderKept()};
 
