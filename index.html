@@ -60,7 +60,8 @@ body.drag{user-select:none}body.drag iframe{pointer-events:none}
 #art:not([src]){visibility:hidden} /* keeps its space while the cover loads */
 .sub{font-size:16px;line-height:1.15}
 h2{font:inherit;font-size:26px;line-height:1.05;margin:1px 0 3px}
-.price{background:var(--amb);color:var(--ink);text-shadow:none;padding:0 8px;font-size:22px}
+.price{background:var(--amb);color:var(--ink);text-shadow:none;padding:0 8px;font-size:22px;text-decoration:none}
+.price::after{content:" ↗"}.price:hover{filter:brightness(1.15)}
 .links{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:4px}
 #tracks{display:grid;grid-template-rows:auto minmax(0,1fr);padding:8px 12px 6px 8px;contain:size} /* a long track list scrolls instead of growing the row */
 #vids,#list,#kept{overflow:auto}
@@ -716,7 +717,7 @@ function show(n,auto=false,track=0){
     <div class="sub">${esc([r.format,r.year,r.catalog_number].filter(Boolean).join(' · '))}<span class="dim" id="genres"></span></div>
     ${l.src?`<div class="sub" id="fs">Checking prices…</div>`:`<div class="sub">Media ${esc(l.condition)} · Sleeve ${esc(l.sleeve_condition||'n/a')}</div>`}
     ${words?`<div class="dim nc sub">“${esc(words)}”</div>`:''}
-    <div class="links"><span class="price" id="pr"${l.src?' title="Median of the lowest asking price of each pressing for sale"':''}>${esc(priceText(l)||'… EUR')}</span><a href="${esc(url(l))}" target="_blank" rel="noopener">${l.src?'Buy':'Listing'} ↗</a><a href="${esc(relUrl(l))}" target="_blank" rel="noopener">Release ↗</a>${canCart(l)?`<a href="${cartUrl(l)}" target="_blank" rel="noopener" title="Add to cart">Cart ↗</a>`:''}</div></div>`;
+    <div class="links"><a class="price" id="pr" href="${esc(url(l))}" target="_blank" rel="noopener" title="${l.src?'Buy on Discogs. The price is the median of the lowest asking price of each pressing for sale':'Open the listing on Discogs'}">${esc(priceText(l)||'… EUR')}</a><a href="${esc(relUrl(l))}" target="_blank" rel="noopener">Release ↗</a>${canCart(l)?`<a href="${cartUrl(l)}" target="_blank" rel="noopener" title="Add to cart">Cart ↗</a>`:''}</div></div>`;
   $('art').onerror=()=>{$('art').removeAttribute('src');cache[r.id]?.v&&coverFrom(cache[r.id].v)}; // broken image: hide it, use the release's
   if(l.med)paintPrice(l);
   mark();pump();
