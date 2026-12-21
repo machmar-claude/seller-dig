@@ -172,8 +172,8 @@ input[type=checkbox]:indeterminate{background:var(--amb);box-shadow:inset 0 0 0 
   #state{grid-column:1/-1;width:auto;justify-self:start;border:1px solid var(--dim);padding:0 6px}
   #track{height:18px}
   /* Records / Kept: tabs on an amber line, the lit one runs into it over its list. The tab's own tools sit at the right:
-     Filters for records, removed / copy / CSV for kept. */
-  #right{grid-template-columns:auto auto minmax(0,1fr) auto auto auto;grid-template-rows:auto auto minmax(0,1fr);padding:6px 0 0;column-gap:4px}
+     Filters for records, removed / cart / copy / CSV for kept. */
+  #right{grid-template-columns:auto auto minmax(0,1fr) auto auto auto auto;grid-template-rows:auto auto minmax(0,1fr);padding:6px 0 0;column-gap:4px}
   #right::before{content:"";grid-row:1;grid-column:1/-1;align-self:end;border-bottom:2px solid var(--amb);box-shadow:var(--glow)}
   #kh{display:contents}#count::after,#kh::after{display:none}
   #count,#ktab{grid-row:1;position:relative;margin:0;padding:3px 12px 2px;border:1px solid var(--faint);border-bottom:0;cursor:pointer;color:var(--dim);text-shadow:none;white-space:nowrap}
@@ -181,7 +181,7 @@ input[type=checkbox]:indeterminate{background:var(--amb);box-shadow:inset 0 0 0 
   body:not(.kt) #count,body.kt #ktab{background:var(--amb);border-color:var(--amb);color:var(--ink)}
   #fbtn,#kh>button{grid-row:1;align-self:center;min-height:24px;padding:0 6px;font-size:15px;margin-bottom:5px}
   #fbtn{display:block;grid-column:4/-1;justify-self:end;margin-right:6px}body.fo #fbtn{background:var(--faint)}
-  #trash{grid-column:4}#cpy{grid-column:5}#csv{grid-column:6;margin-right:6px}
+  #trash{grid-column:4}#cartall{grid-column:5}#cpy{grid-column:6}#csv{grid-column:7;margin-right:6px}
   #filters{grid-row:2;grid-column:1/-1;flex-wrap:wrap;row-gap:4px;padding:6px 8px;margin:0;border-bottom:1px solid var(--faint)}
   body:not(.fo) #filters,body.kt #filters,body.kt #fbtn,body:not(.kt) #kh>button,body.kt #list,body:not(.kt) #kept{display:none}
   #list,#kept{grid-column:1/-1;grid-row:3;padding:2px 4px}
@@ -231,7 +231,7 @@ input[type=checkbox]:indeterminate{background:var(--amb);box-shadow:inset 0 0 0 
   <h3 id="count">Records <span class="dim" id="rar">↑ / ↓</span></h3>
   <div id="list"></div>
   <div class="split" data-v="--kh" data-ax="y" data-end title="Drag to resize, double-click to reset"></div>
-  <div id="keptbox"><h3 id="kh"><span id="ktab"><span id="kt">Kept</span> <span id="kn">0</span></span><span class="dim" id="kar" hidden>↑ / ↓</span><button id="trash" title="Records you kept, then removed" aria-label="Removed records"><svg class="ico" viewBox="0 0 10 11" width="11" height="12" shape-rendering="crispEdges" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M3 0h4v1h3v1H0V1h3zM1 3h8v8H1zm2 1v6h1V4zm3 0v6h1V4z"/></svg></button><button id="cpy" title="Copy the kept list as text">Copy</button><button id="csv" title="Download the kept list as a CSV file">CSV ↓</button></h3><div id="kept"></div></div>
+  <div id="keptbox"><h3 id="kh"><span id="ktab"><span id="kt">Kept</span> <span id="kn">0</span></span><span class="dim" id="kar" hidden>↑ / ↓</span><button id="trash" title="Records you kept, then removed" aria-label="Removed records"><svg class="ico" viewBox="0 0 10 11" width="11" height="12" shape-rendering="crispEdges" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M3 0h4v1h3v1H0V1h3zM1 3h8v8H1zm2 1v6h1V4zm3 0v6h1V4z"/></svg></button><button id="cartall" title="Add every kept listing to your Discogs cart" aria-label="Add all to cart"></button><button id="cpy" title="Copy the kept list as text">Copy</button><button id="csv" title="Download the kept list as a CSV file">CSV ↓</button></h3><div id="kept"></div></div>
 </aside>
 <dialog id="guide" aria-labelledby="gt">
   <div class="gh"><span id="gt">Get a Discogs token · 1 minute</span><button id="gclose" aria-label="Close">✕</button></div>
@@ -551,6 +551,11 @@ const priceText=l=>!l.src?price(l.price):!l.med?'':l.med.v==null?`-- ${l.med.cur
 const title=l=>l.release.description||[l.release.artist,l.release.title].filter(Boolean).join(' – ');
 const url=l=>!l.src?(l.uri||'https://www.discogs.com/sell/item/'+l.id)
   :l.master&&!l.own?`https://www.discogs.com/sell/list?master_id=${l.master}${f.vinyl?'&format=Vinyl':''}`:`https://www.discogs.com/sell/release/${l.release.id}`;
+// only a seller's listing can go in the cart (its id is a plain number); releases and albums (r…, m…) have many copies for sale
+const canCart=x=>/^\d+$/.test(x.id),cartUrl=x=>'https://www.discogs.com/sell/cart/?add='+x.id;
+console.assert(canCart({id:123})&&canCart({id:'123'})&&!canCart({id:'r123'})&&!canCart({id:'m9'}),'canCart');
+const CART='<svg class="ico" viewBox="0 0 12 11" width="13" height="12" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path d="M0 0h3v2h9v2h-1v2h-1v1H3v1h7v1H2V1H0zM3 9h2v2H3zM8 9h2v2H8z"/></svg>';
+$('cartall').innerHTML=CART;
 const relUrl=l=>l.release.id?`https://www.discogs.com/release/${l.release.id}`:`https://www.discogs.com/master/${l.master}`;
 const isKept=l=>kept.some(k=>k.id===l.id)!==(ghost?.id===l.id); // the ghost counts as already flipped
 const rowHTML=(l,k)=>{const p=priceText(l);return `<div class="row" data-k="${k}" title="${esc(title(l))}"><span class="t nc">${isKept(l)?'* ':''}${esc(title(l))}</span><i class="lead"></i><span class="n${p?'':' dim'}">${esc(p||l.release.year||'')}</span></div>`};
@@ -584,8 +589,8 @@ $('cpy').onclick=()=>{
 function renderKept(){
   const ks=trash?removed:kept;
   $('kt').textContent=trash?'Removed':'Kept';$('kn').textContent=settled()[trash?1:0].length;
-  $('trash').classList.toggle('pri',trash);$('cpy').hidden=$('csv').hidden=trash;
-  $('kept').innerHTML=ks.length?ks.map((k,n)=>`<div class="row${k===ghost?' gone':''}" data-n="${n}"><span class="t nc" title="${esc(k.d)}">${esc(k.d)}</span><i class="lead"></i><span class="n">${esc(k.p)}</span><a class="go" href="${esc(k.uri)}" target="_blank" rel="noopener" title="Open on Discogs">↗</a>${trash?`<button data-back="${n}" title="Keep again" aria-label="Keep again">↺</button>`:`<button data-id="${esc(k.id)}" aria-label="Remove">✕</button>`}</div>`).join('')+(trash?'<button id="clr">Clear</button>':'')
+  $('trash').classList.toggle('pri',trash);$('cartall').hidden=$('cpy').hidden=$('csv').hidden=trash;
+  $('kept').innerHTML=ks.length?ks.map((k,n)=>`<div class="row${k===ghost?' gone':''}" data-n="${n}"><span class="t nc" title="${esc(k.d)}">${esc(k.d)}</span><i class="lead"></i><span class="n">${esc(k.p)}</span>${canCart(k)?`<a class="go bg" href="${cartUrl(k)}" target="_blank" rel="noopener" title="Add to cart" aria-label="Add to cart">${CART}</a>`:''}<a class="go bg" href="${esc(k.uri)}" target="_blank" rel="noopener" title="Open on Discogs">↗</a>${trash?`<button data-back="${n}" title="Keep again" aria-label="Keep again">↺</button>`:`<button data-id="${esc(k.id)}" aria-label="Remove">✕</button>`}</div>`).join('')+(trash?'<button id="clr">Clear</button>':'')
     :`<p class="empty">${trash?'Nothing removed.':'Press S to keep the current record.'}</p>`;
   mark();
 }
@@ -676,7 +681,7 @@ function show(n,auto=false,track=0){
     <div class="sub">${esc([r.format,r.year,r.catalog_number].filter(Boolean).join(' · '))}<span class="dim" id="genres"></span></div>
     ${l.src?`<div class="sub" id="fs">Checking prices…</div>`:`<div class="sub">Media ${esc(l.condition)} · Sleeve ${esc(l.sleeve_condition||'n/a')}</div>`}
     ${words?`<div class="dim nc sub">“${esc(words)}”</div>`:''}
-    <div class="links"><span class="price" id="pr"${l.src?' title="Median of the lowest asking price of each pressing for sale"':''}>${esc(priceText(l)||'… EUR')}</span><a href="${esc(url(l))}" target="_blank" rel="noopener">${l.src?'Buy':'Listing'} ↗</a><a href="${esc(relUrl(l))}" target="_blank" rel="noopener">Release ↗</a></div></div>`;
+    <div class="links"><span class="price" id="pr"${l.src?' title="Median of the lowest asking price of each pressing for sale"':''}>${esc(priceText(l)||'… EUR')}</span><a class="bg" href="${esc(url(l))}" target="_blank" rel="noopener">${l.src?'Buy':'Listing'} ↗</a><a href="${esc(relUrl(l))}" target="_blank" rel="noopener">Release ↗</a>${canCart(l)?`<a class="bg" href="${cartUrl(l)}" target="_blank" rel="noopener" title="Add to cart" aria-label="Add to cart">Cart ${CART}</a>`:''}</div></div>`;
   $('art').onerror=()=>{$('art').removeAttribute('src');cache[r.id]?.v&&coverFrom(cache[r.id].v)}; // broken image: hide it, use the release's
   if(l.med)paintPrice(l);
   mark();pump();
@@ -944,6 +949,31 @@ $('kept').onclick=e=>{
   const r=!e.target.closest('a')&&e.target.closest('[data-n]');if(!r)return;
   if(rm)return rtCmd({a:'kid',id:klist()[+r.dataset.n]?.id,trash});
   view='kept';show(+r.dataset.n);
+};
+// listing and cart links open behind this page, so you can click several in a row: the click is replayed as a Ctrl+click.
+// shortcut: Chrome and Edge ignore that and switch to the new tab (there, hold Ctrl yourself); only an extension could avoid it
+document.addEventListener('click',e=>{
+  const a=e.target.closest('a.bg');if(!a||!e.isTrusted||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+  e.preventDefault();a.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:window,ctrlKey:true,metaKey:true}));
+});
+// Discogs adds one listing per page load and a click may open one tab, so a single tab goes through them all and ends on the cart.
+// Its document is readable while blank and not once Discogs has answered: that is how we know when to send the next one.
+// shortcut: whether Discogs took a listing (sold? logged out?) can't be read from here; the cart tab shows it
+$('cartall').onclick=async()=>{
+  const ks=settled()[0].filter(canCart);if(!ks.length)return msg('No seller listings in the kept list to add to the cart.',true);
+  const w=window.open('about:blank');if(!w)return msg('The browser blocked the cart tab. Allow pop-ups for this page.',true);
+  const blank=()=>{try{return!!w.document}catch{return false}},until=async t=>{while(!w.closed&&!t())await wait(200)};
+  $('cartall').disabled=true;
+  let n=0;
+  for(const k of ks){
+    if(n){w.location.replace('about:blank');await until(blank)}
+    if(w.closed)break;
+    w.location.replace(cartUrl(k));await until(()=>!blank());
+    if(w.closed)break;
+    msg(`Adding to cart: ${++n} / ${ks.length}…`);
+  }
+  $('cartall').disabled=false;
+  n<ks.length?msg(`Cart tab closed after ${n} of ${ks.length} listings.`,true):msg(`Sent ${n} listing${n===1?'':'s'} to your cart. Check the cart tab: sold ones aren't added.`);
 };
 $('trash').onclick=()=>{if(ghost)bury();trash=!trash;if(view==='kept')ki=klist().findIndex(k=>k.l===shown);renderKept()};
 
