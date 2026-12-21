@@ -126,6 +126,14 @@ input[type=checkbox]:indeterminate{background:var(--amb);box-shadow:inset 0 0 0 
 #gpop label{flex:1;display:flex;gap:6px;align-items:center;cursor:pointer;overflow:hidden}
 #scol h3{padding:0 6px}
 #vpop{position:fixed;overflow:auto}.vn{flex:none}
+/* right-click menu of a record; its row gets a dotted outline while the menu is open */
+#cmenu{position:fixed;min-width:13em;outline:0}
+#cmenu .row{width:100%;min-height:26px;padding:1px 14px 1px 8px;border:0;align-items:center;text-decoration:none}
+#cmenu .row{background:none}#cmenu .row:focus{background:var(--amb);color:var(--ink);text-shadow:none;outline:0}
+#cmenu .row:focus .ico{filter:none}
+#cmenu .ic{flex:none;width:1.1em;text-align:center}
+#cmenu hr{border:0;border-top:2px dotted var(--faint);margin:4px 6px}
+.row.ctx{outline:1px dashed var(--amb);outline-offset:-1px}
 .pri{background:var(--amb);color:var(--ink);text-shadow:none;border-color:var(--amb)}
 #gettok{flex:none}
 .start{display:grid;gap:8px;justify-items:start}
@@ -235,6 +243,7 @@ input[type=checkbox]:indeterminate{background:var(--amb);box-shadow:inset 0 0 0 
   <div class="split" data-v="--kh" data-ax="y" data-end title="Drag to resize, double-click to reset"></div>
   <div id="keptbox"><h3 id="kh"><span id="ktab"><span id="kt">Kept</span> <span id="kn">0</span></span><span class="dim" id="kar" hidden>↑ / ↓</span><button id="trash" title="Records you kept, then removed" aria-label="Removed records"><svg class="ico" viewBox="0 0 10 11" width="11" height="12" shape-rendering="crispEdges" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M3 0h4v1h3v1H0V1h3zM1 3h8v8H1zm2 1v6h1V4zm3 0v6h1V4z"/></svg></button><button id="cartall" title="Add every kept listing to your Discogs cart" aria-label="Add all to cart"></button><button id="cpy" title="Copy the kept list as text">Copy</button><button id="csv" title="Download the kept list as a CSV file">CSV ↓</button></h3><div id="kept"></div></div>
 </aside>
+<div id="cmenu" class="pop" role="menu" aria-label="Record" tabindex="-1" hidden></div>
 <dialog id="guide" aria-labelledby="gt">
   <div class="gh"><span id="gt">Get a Discogs token · 1 minute</span><button id="gclose" aria-label="Close">✕</button></div>
   <div class="gb">
@@ -597,10 +606,10 @@ function addRow(k){$('list').insertAdjacentHTML('beforeend',rowHTML(items[k],k))
 function redraw(k){const r=$('list').children[k],on=r.classList.contains('on');r.outerHTML=rowHTML(items[k],k);$('list').children[k].classList.toggle('on',on)}
 const renderList=()=>{$('list').innerHTML=items.map(rowHTML).join('');mark()};
 const count=()=>$('count').firstChild.textContent=`Records ${items.length}${page<pages||queue.length?'+':''} `;
-function mark(){
+function mark(follow=true){
   for(const id of ['list','kept'])$(id).querySelector('.on')?.classList.remove('on');
   const r=view==='rec'?$('list').children[i]:klist()[ki]?.l===shown&&$('kept').children[ki];
-  if(r){r.classList.add('on');r.scrollIntoView({block:'nearest'})}
+  if(r){r.classList.add('on');if(follow)r.scrollIntoView({block:'nearest'})}
   $('rar').hidden=view!=='rec';$('kar').hidden=view!=='kept';
 }
 // export: CSV for spreadsheets, plain text for pasting into a message
@@ -614,11 +623,14 @@ $('csv').onclick=()=>{
 };
 $('cpy').onclick=()=>{
   if(!kept.length)return msg('Nothing kept yet.',true);
-  const t=kept.map(k=>`${k.d} — ${k.p}\n${k.uri}`).join('\n\n'),done=()=>msg(`Copied ${kept.length} kept records.`);
-  // older copy route for browsers that refuse the clipboard API
-  const legacy=()=>{const a=Object.assign(document.createElement('textarea'),{value:t});a.style.cssText='position:fixed;opacity:0';document.body.append(a);a.select();const ok=document.execCommand('copy');a.remove();ok?done():msg('The browser blocked copying. Use CSV instead.',true)};
-  navigator.clipboard?navigator.clipboard.writeText(t).then(done,legacy):legacy();
+  copy(kept.map(k=>`${k.d} — ${k.p}\n${k.uri}`).join('\n\n'),`${kept.length} kept records`,' Use CSV instead.');
 };
+function copy(t,what,instead=''){
+  const done=()=>msg(`Copied ${what}.`);
+  // older copy route for browsers that refuse the clipboard API
+  const legacy=()=>{const a=Object.assign(document.createElement('textarea'),{value:t});a.style.cssText='position:fixed;opacity:0';document.body.append(a);a.select();const ok=document.execCommand('copy');a.remove();ok?done():msg('The browser blocked copying.'+instead,true)};
+  navigator.clipboard?navigator.clipboard.writeText(t).then(done,legacy):legacy();
+}
 // the kept list, or with 🗑 the records kept and then removed (↺ keeps one again, Clear empties it)
 function renderKept(){
   const ks=trash?removed:kept;
@@ -626,7 +638,7 @@ function renderKept(){
   $('trash').classList.toggle('pri',trash);$('cartall').hidden=$('cpy').hidden=$('csv').hidden=trash;
   $('kept').innerHTML=ks.length?ks.map((k,n)=>`<div class="row${k===ghost?' gone':''}" data-n="${n}"><span class="t nc" title="${esc(k.d)}">${esc(k.d)}</span><i class="lead"></i><span class="n">${esc(k.p)}</span>${canCart(k)?`<a class="go" href="${cartUrl(k)}" target="_blank" rel="noopener" title="Add to cart" aria-label="Add to cart">${CART}</a>`:''}<a class="go" href="${esc(k.uri)}" target="_blank" rel="noopener" title="Open on Discogs">↗</a>${trash?`<button data-back="${n}" title="Keep again" aria-label="Keep again">↺</button>`:`<button data-id="${esc(k.id)}" aria-label="Remove">✕</button>`}</div>`).join('')+(trash?'<button id="clr">Clear</button>':'')
     :`<p class="empty">${trash?'Nothing removed.':'Press S to keep the current record.'}</p>`;
-  mark();
+  mark(view==='kept'); // keeping a record from its menu must not scroll the records back to the one playing
 }
 // ↑ / ↓ in the kept view walk whichever list is showing: kept, or with 🗑 the removed one
 const klist=()=>trash?removed:kept;
@@ -688,14 +700,29 @@ function keepAgain(n){
   snap();removed=removed.filter(r=>r!==x);if(!kept.some(k=>k.id===x.id))kept=[...kept,x];if(view==='kept'&&trash&&n<ki)ki--;
   saveKept();renderKept();star(x.id);
 }
-function keep(){
-  const l=shown;if(!l)return;
+const entry=l=>({id:l.id,uri:url(l),d:title(l),p:priceText(l),c:l.src?'':`${l.condition||''} / ${l.sleeve_condition||''}`,s:`${LABEL[src.t]}: ${src.name}`,at:new Date().toLocaleString(),l:slim(l)});
+// a release or album kept before its price was looked up: the kept row gets it as soon as it's known
+function fillPrice(k){
+  const s=sc,l=kl(k);if(k.p||!l.src)return;
+  priceOf(l,f.vinyl,()=>sc===s).then(m=>{if(m&&sc===s){l.med=m;k.p=priceText(l);saveKept();renderKept()}}).catch(()=>{});
+}
+// keeps or unkeeps any record, on screen or not (the right-click menu)
+function flip(l){
+  const id=l.id,n=removed.findIndex(r=>r.id===id),rm=remote();
+  if(ghost?.id===id){if(rm)return rtCmd({a:'keep'});snap();ghost=null;saveKept();renderKept();return star(id)}
+  if(isKept(l))return rm?rtCmd({a:'unkeep',id}):unkeep(id);
+  if(n>=0)return rm?rtCmd({a:'back',id}):keepAgain(n);
+  // shortcut: sent to another device, a release whose price isn't known yet is kept without one; send l along if that matters
+  rm?rtCmd({a:'add',ks:[strip(entry(l))]}):keep(l);
+}
+function keep(l=shown){
+  if(!l)return;
   const e=view==='kept'&&klist()[ki];
   snap();
   // walking the kept or removed list: the row on screen flips but stays put, dotted, until you move on, so ↑ / ↓ go one step from it
   if(e?.l===l)ghost=ghost===e?null:e;
   else if(isKept(l)){const x=kept.find(k=>k.id===l.id);removed=[x,...removed.filter(r=>r.id!==l.id)];kept=kept.filter(k=>k!==x)}
-  else{kept=[...kept,{id:l.id,uri:url(l),d:title(l),p:priceText(l),c:l.src?'':`${l.condition||''} / ${l.sleeve_condition||''}`,s:`${LABEL[src.t]}: ${src.name}`,at:new Date().toLocaleString(),l:slim(l)}];removed=removed.filter(r=>r.id!==l.id)}
+  else{const k=entry(l);kept=[...kept,k];removed=removed.filter(r=>r.id!==l.id);fillPrice(k)}
   saveKept();renderKept();star(l.id);
 }
 
@@ -996,9 +1023,9 @@ $('kept').onclick=e=>{
   if(rm)return rtCmd({a:'kid',id:klist()[+r.dataset.n]?.id,trash});
   view='kept';show(+r.dataset.n);
 };
-// ↗ and the cart in the kept list open behind this page, so you can click several in a row: the click is replayed as a Ctrl+click.
+// ↗ and the cart in the kept list, and the links in the right-click menu, open behind this page, so you can click several in a row: the click is replayed as a Ctrl+click.
 // shortcut: Chrome and Edge ignore that and switch to the new tab (there, hold Ctrl yourself); only an extension could avoid it
-$('kept').addEventListener('click',e=>{
+for(const id of ['kept','cmenu'])$(id).addEventListener('click',e=>{
   const a=e.target.closest('a.go');if(!a||!e.isTrusted||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
   e.preventDefault();a.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:window,ctrlKey:true,metaKey:true}));
 });
@@ -1018,8 +1045,8 @@ function popup(btn,box,onOpen,onClose){
   pops.push({btn,box,onClose});
   btn.addEventListener('click',()=>{if(box.hidden){shut();box.hidden=false;onOpen();btn.setAttribute('aria-expanded','true')}else shut(box)});
 }
-function shut(box){for(const p of pops)if(!p.box.hidden&&(!box||p.box===box)){p.box.hidden=true;p.btn.setAttribute('aria-expanded','false');p.onClose?.()}}
-document.addEventListener('pointerdown',e=>{for(const p of pops)if(!p.box.hidden&&!p.box.contains(e.target)&&!p.btn.contains(e.target))shut(p.box)});
+function shut(box){for(const p of pops)if(!p.box.hidden&&(!box||p.box===box)){p.box.hidden=true;p.btn?.setAttribute('aria-expanded','false');p.onClose?.()}}
+document.addEventListener('pointerdown',e=>{for(const p of pops)if(!p.box.hidden&&!p.box.contains(e.target)&&!p.btn?.contains(e.target))shut(p.box)});
 
 // the releases of one row, in a box attached to it: picking one plays it, and the row becomes that release
 const vp={btn:null,box:$('vpop'),onClose:()=>vs=null};pops.push(vp);
@@ -1046,6 +1073,43 @@ $('vpop').onclick=e=>{
   if(remote())return rtCmd({a:'rec',id});
   view='rec';show(recAt(id));
 };
+
+// right-click a record in either list: what you can do with it, whether or not it's on screen
+let ctx=null; // the record the menu is for: {rec: from the records list, l: the record, u: its link}
+const cm={box:$('cmenu'),onClose:()=>document.querySelector('.ctx')?.classList.remove('ctx')};pops.push(cm);
+for(const id of ['list','kept'])$(id).addEventListener('contextmenu',e=>{
+  const r=e.target.closest('.row');if(!r)return;
+  e.preventDefault();shut();
+  const rec=id==='list',k=rec?items[+r.dataset.k]:klist()[+r.dataset.n],l=rec?k:kl(k),u=rec?url(l):k.uri;
+  const html=(tag,ic,t)=>`<${tag} role="menuitem"><span class="ic">${ic}</span>${t}</${tag.split(' ')[0]}>`,
+    act=(m,ic,t)=>html(`button class="row" data-m="${m}"`,ic,t),go=(h,ic,t)=>html(`a class="row go" href="${esc(h)}" target="_blank" rel="noopener"`,ic,t);
+  ctx={rec,l,u};r.classList.add('ctx');
+  cm.box.innerHTML=act('play','▶','Play')+(isKept(l)?act('flip','✕','Remove from kept'):!rec&&trash?act('flip','↺','Keep again'):act('flip','★','Add to kept'))+'<hr>'
+    +(canCart(l)?go(cartUrl(l),CART,'Add to cart'):'')+go(u,'↗',canCart(l)?'Open listing':'Buy on Discogs')
+    +(l.release.id||l.master?go(relUrl(l),'↗','Release page'):'')+act('copy','⧉','Copy link');
+  cm.box.hidden=false;
+  const w=cm.box.offsetWidth,h=cm.box.offsetHeight,x=e.clientX,y=e.clientY; // at the pointer, upwards when there's no room below
+  Object.assign(cm.box.style,{left:Math.max(4,Math.min(x,innerWidth-w-4))+'px',top:Math.max(4,y+h>innerHeight-4?y-h:y)+'px'});
+  cm.box.focus({preventScroll:true});
+});
+cm.box.onpointermove=e=>e.target.closest('.row')?.focus(); // one lit row, moved by the mouse or by ↑ / ↓
+cm.box.onclick=e=>{
+  const m=e.target.closest('.row')?.dataset;if(!m)return;
+  const{rec,l,u}=ctx;shut(cm.box);
+  if(m.m==='play')$(rec?'list':'kept').children[rec?rowOf(l.id):klist().findIndex(k=>k.id===l.id)]?.click(); // looked up now: the list may have changed under the menu
+  else if(m.m==='flip')flip(l);
+  else if(m.m==='copy')copy(u,'the link');
+};
+// while it's open the keys work the menu, not the player; Esc goes on to the page's own handler, which closes it
+cm.box.onkeydown=e=>{
+  if(e.key==='Escape')return;
+  e.stopPropagation();
+  const rows=[...cm.box.querySelectorAll('.row')],n=rows.indexOf(document.activeElement),d={ArrowDown:1,ArrowUp:-1}[e.key];
+  if(d){e.preventDefault();rows[n<0&&d<0?rows.length-1:(n+d+rows.length)%rows.length].focus()}
+  else if(e.key==='Tab'){e.preventDefault();shut(cm.box)}
+  else if(e.key===' '&&rows[n]?.tagName==='A'){e.preventDefault();rows[n].click()}
+};
+document.addEventListener('scroll',()=>shut(cm.box),true);window.addEventListener('resize',()=>shut(cm.box));
 
 // earlier lists: picking one brings back its kept list, filters and place; ✕ forgets it
 function renderHist(){
@@ -1287,7 +1351,7 @@ function tick(){
   const R=RT;if(!R||R.out!==R.me)return;
   const ps=ready?yt.getPlayerState():-1,now=Date.now(),
     s={k:src?digKey():null,raw:src?.raw||'',f,view,trash,id:shown?.id??null,i:at(),cur,ps,mu:!!ready&&yt.isMuted(),ep:R.ep,os:R.os,sk:sc?.k??null},
-    sig=JSON.stringify(s),ks=JSON.stringify([sc?.k,kept.map(k=>k.id),removed.map(k=>k.id),ghost?.id]);
+    sig=JSON.stringify(s),ks=JSON.stringify([sc?.k,kept.map(k=>[k.id,k.p]),removed.map(k=>k.id),ghost?.id]);
   if(sig===R.sig&&ks===R.ks&&!(ps===1&&now-R.sent>5000))return;
   if(ks!==R.ks)Object.assign(s,{kept:kept.map(strip),removed:removed.map(strip),g:ghost?.id??null});
   s.t=live()?yt.getCurrentTime():0;s.d=live()?yt.getDuration():0;

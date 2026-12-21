@@ -39,6 +39,8 @@ Everything runs in your browser. You need a free Discogs personal access token: 
 
 In the Kept list, ↗ (next to ✕) opens a record on Discogs and the cart next to it adds that listing to your Discogs cart (log in to Discogs in the same browser first). In Firefox both open behind the page, so you can click several in a row; Chrome and Edge only do that if you hold Ctrl. The cart next to 🗑 adds every kept listing, each in its own tab: allow pop-ups for this page first, or the browser opens only one. Only seller listings can go in the cart. Click anywhere else on a row to play it here: ↑ / ↓ then walk the kept list instead of the records, until you click a record in the records list. While you walk it, S unkeeps the record on screen: its row turns dotted and stays put until you move on (S again keeps it). 🗑 shows the records you kept and then removed, and ↑ / ↓ then walk that list instead (S there keeps a record again): ↺ keeps one again, Clear empties the list.
 
+**Right-click** a record in Records or Kept for its menu: play it, add it to kept or remove it, add it to the cart, open its listing or release page, copy its link. It works on any row without playing it first.
+
 **Genre** takes any number of genres; › next to a genre opens its styles.
 
 **▾** next to the link box lists what you dug before. Each list keeps its own kept records, filters and place: pick one to go back to it, ✕ forgets it.
