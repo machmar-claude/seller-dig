@@ -1001,30 +1001,12 @@ $('kept').addEventListener('click',e=>{
   const a=e.target.closest('a.go');if(!a||!e.isTrusted||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
   e.preventDefault();a.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:window,ctrlKey:true,metaKey:true}));
 });
-// Discogs adds one listing per page load, so one tab goes through them all and ends on the cart.
-// Its document is readable while blank and not once Discogs has answered: that is how we know when to send the next one.
-// Some Discogs answers (its bot check) cut the tab off from this page: it then reads as closed, and the next listing needs a new tab.
-// The browser may block that one, so what was sent is remembered and another press carries on from there.
-// shortcut: whether Discogs took a listing (sold? logged out?) can't be read from here; the cart tab shows it
-const carted=new Set();
-$('cartall').onclick=async()=>{
+// Discogs adds one listing per page load, so each gets its own tab. Without pop-ups allowed the browser opens only the first.
+// shortcut: whether Discogs took a listing (sold? logged out?) can't be read from here; its tab shows it
+$('cartall').onclick=()=>{
   const ks=settled()[0].filter(canCart);if(!ks.length)return msg('No seller listings in the kept list to add to the cart.',true);
-  const blank=()=>{try{return!!w.document}catch{return false}},until=async t=>{while(!w.closed&&!t())await wait(200)};
-  let w=null,cut=true,why='';
-  $('cartall').disabled=true;
-  for(const k of ks.filter(k=>!carted.has(k.id))){
-    if(cut){
-      if(w)await wait(1500); // let the tab that was cut off finish adding its listing
-      w=window.open('about:blank');if(!w){why='Press the cart again for the rest, or allow pop-ups for this page.';break}
-    }else{w.location.replace('about:blank');await until(blank)}
-    if(w.closed){why='The cart tab was closed. Press the cart again for the rest.';break}
-    w.location.replace(cartUrl(k));await until(()=>!blank());await wait(300); // Edge reports a cut-off tab a moment late
-    cut=w.closed;carted.add(k.id);
-    msg(`Adding to cart: ${ks.filter(k=>carted.has(k.id)).length} / ${ks.length}…`);
-  }
-  $('cartall').disabled=false;
-  if(why)return msg(`Sent ${ks.filter(k=>carted.has(k.id)).length} of ${ks.length} to your cart. ${why}`,true);
-  carted.clear();msg(`Sent ${ks.length} listing${ks.length===1?'':'s'} to your cart. Check the cart tab: sold ones aren't added.`);
+  const n=ks.filter(k=>{const w=window.open(cartUrl(k));if(w)w.opener=null;return w}).length;
+  n<ks.length?msg(`Opened ${n} of ${ks.length}: allow pop-ups for this page, then press the cart again.`,true):msg(`Opened ${n} cart tab${n===1?'':'s'}, one per listing.`);
 };
 $('trash').onclick=()=>{if(ghost)bury();trash=!trash;if(view==='kept')ki=klist().findIndex(k=>k.l===shown);renderKept()};
 
