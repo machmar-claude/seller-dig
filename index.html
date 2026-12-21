@@ -124,6 +124,7 @@ h2{font:inherit;font-size:26px;line-height:1.05;margin:1px 0 3px}
 input[type=checkbox]:indeterminate{background:var(--amb);box-shadow:inset 0 0 0 4px var(--bg),var(--glow)} /* some styles of a genre: a smaller lit square */
 #gpop label{flex:1;display:flex;gap:6px;align-items:center;cursor:pointer;overflow:hidden}
 #scol h3{padding:0 6px}
+#vpop{position:fixed;overflow:auto}.vn{flex:none}
 .pri{background:var(--amb);color:var(--ink);text-shadow:none;border-color:var(--amb)}
 #gettok{flex:none}
 .start{display:grid;gap:8px;justify-items:start}
@@ -229,7 +230,7 @@ input[type=checkbox]:indeterminate{background:var(--amb);box-shadow:inset 0 0 0 
     <div id="gpop" class="pop" hidden><div id="gcol"></div><div id="scol" hidden></div></div>
   </div>
   <h3 id="count">Records <span class="dim" id="rar">↑ / ↓</span></h3>
-  <div id="list"></div>
+  <div id="list"></div><div id="vpop" class="pop" hidden></div>
   <div class="split" data-v="--kh" data-ax="y" data-end title="Drag to resize, double-click to reset"></div>
   <div id="keptbox"><h3 id="kh"><span id="ktab"><span id="kt">Kept</span> <span id="kn">0</span></span><span class="dim" id="kar" hidden>↑ / ↓</span><button id="trash" title="Records you kept, then removed" aria-label="Removed records"><svg class="ico" viewBox="0 0 10 11" width="11" height="12" shape-rendering="crispEdges" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M3 0h4v1h3v1H0V1h3zM1 3h8v8H1zm2 1v6h1V4zm3 0v6h1V4z"/></svg></button><button id="cartall" title="Add every kept listing to your Discogs cart" aria-label="Add all to cart"></button><button id="cpy" title="Copy the kept list as text">Copy</button><button id="csv" title="Download the kept list as a CSV file">CSV ↓</button></h3><div id="kept"></div></div>
 </aside>
@@ -370,6 +371,7 @@ const rowLabels=chars=>{
 rowLabels(rowChars);
 // show the characters printed on this keyboard (Chrome/Edge can tell; others keep the US labels)
 navigator.keyboard?.getLayoutMap?.().then(m=>{const c=ROW.map(k=>m.get(k));if(c.every(Boolean))rowLabels(c)}).catch(()=>{});
+let vs=null; // the releases in the open box of a row, null while it's closed
 let view='rec',ki=-1,shown=null; // ↑/↓ walk the records ('rec') or the kept list ('kept'); shown = the record on screen
 let items=[],queue=[],i=-1,page=0,pages=1,total=0,seen=0,loading=false,pumping=false,src=null,run=0,f={},kept=[];
 // scenes: every list you dig keeps its own kept and removed records, filters and place. sc = the current one.
@@ -461,7 +463,14 @@ async function pump(){
         seen++;
         if(!ok){queue.shift();status();continue}
       }
+      const n=await albumRow(l,()=>run===my).catch(()=>-1); // Discogs can't say: it gets its own row
+      if(my!==run)return;
       queue.shift();
+      if(n>=0){
+        seen--;addVersion(n,l);status();
+        if(resume?.id===l.id)show(recAt(l.id),false,resume.t);
+        continue;
+      }
       items.push(l);addRow(items.length-1);status();
       if(resume?.id===l.id)show(items.length-1,false,resume.t);
       else if(i<0&&!resume&&view==='rec')show(0);
@@ -486,6 +495,28 @@ function details(id,prio=2,alive){
 const masterOf=(m,prio=2,alive)=>mcache[m]??=api('/masters/'+m,prio,alive).catch(e=>{delete mcache[m];throw e});
 // a bare album has no release id yet: its main release stands in for videos and cover
 async function relId(l,prio){if(!l.release.id)l.release.id=(await masterOf(l.master,prio)).main_release;return l.release.id}
+// A label lists every release of an album on its own; they share one row. vs = all releases of a row, the same array on each of them;
+// the one in `items` is the one picked. Returns the row that already has l's album, or -1.
+// Only equal titles are looked up, and Discogs' album id decides: many different records are called "Untitled".
+async function albumRow(l,alive){
+  if(src.t!=='label')return -1;
+  const same=items.filter(x=>title(x)===title(l));if(!same.length)return -1;
+  const album=async x=>x.master||=(await details(x.release.id,2,alive)).master_id||null,m=await album(l);
+  if(m)for(const x of same)if(await album(x)===m)return rowOf(x.id);
+  return -1;
+}
+function addVersion(n,l){
+  const r=items[n];r.vs??=[r];r.vs.push(l);l.vs=r.vs;
+  redraw(n);if(vs===r.vs)drawV();
+}
+// the row that has this release, picked or not
+const rowOf=id=>items.findIndex(l=>(l.vs||[l]).some(v=>String(v.id)===String(id)));
+// the same, and makes it the picked one
+function recAt(id){
+  const n=rowOf(id),l=items[n],v=l?.vs?.find(v=>String(v.id)===String(id));
+  if(v&&v!==l){v.med??=l.med;items[n]=v;redraw(n)} // the price is the album's
+  return n;
+}
 // a record's genres and styles: {g:[...],s:[...]}
 async function tagsOf(l,alive){
   const r=l.release,k=r.id||'m'+l.master;
@@ -558,9 +589,11 @@ const CART='<svg class="ico" viewBox="0 0 12 11" width="13" height="12" shape-re
 $('cartall').innerHTML=CART;
 const relUrl=l=>l.release.id?`https://www.discogs.com/release/${l.release.id}`:`https://www.discogs.com/master/${l.master}`;
 const isKept=l=>kept.some(k=>k.id===l.id)!==(ghost?.id===l.id); // the ghost counts as already flipped
-const rowHTML=(l,k)=>{const p=priceText(l);return `<div class="row" data-k="${k}" title="${esc(title(l))}"><span class="t nc">${isKept(l)?'* ':''}${esc(title(l))}</span><i class="lead"></i><span class="n${p?'':' dim'}">${esc(p||l.release.year||'')}</span></div>`};
+const starred=l=>(l.vs||[l]).some(isKept);
+const rowHTML=(l,k)=>{const p=priceText(l);return `<div class="row" data-k="${k}" title="${esc(title(l))}"><span class="t nc">${starred(l)?'* ':''}${esc(title(l))}</span>${l.vs?`<span class="vn">×${l.vs.length} ▾</span>`:''}<i class="lead"></i><span class="n${p?'':' dim'}">${esc(p||l.release.year||'')}</span></div>`};
 // append only: re-rendering thousands of rows on every load is what makes lists stutter
 function addRow(k){$('list').insertAdjacentHTML('beforeend',rowHTML(items[k],k))}
+function redraw(k){const r=$('list').children[k],on=r.classList.contains('on');r.outerHTML=rowHTML(items[k],k);$('list').children[k].classList.toggle('on',on)}
 const renderList=()=>{$('list').innerHTML=items.map(rowHTML).join('');mark()};
 const count=()=>$('count').firstChild.textContent=`Records ${items.length}${page<pages||queue.length?'+':''} `;
 function mark(){
@@ -636,8 +669,9 @@ const kl=k=>k.l||=/^[rm]\d+$/.test(k.id)?{id:k.id,src:true,master:k.id[0]==='m'?
   :{id:k.id,uri:k.uri,legacy:true,release:{description:k.d}};
 // the ★ in the records list and on screen follow the kept list
 function star(id){
-  const k=items.findIndex(l=>String(l.id)===String(id)),t=$('list').children[k]?.querySelector('.t');if(t)t.textContent=(isKept(items[k])?'* ':'')+title(items[k]);
+  const k=rowOf(id),t=$('list').children[k]?.querySelector('.t');if(t)t.textContent=(starred(items[k])?'* ':'')+title(items[k]);
   if(shown&&String(shown.id)===String(id))$('kst').textContent=isKept(shown)?'★ Kept':'☆ Not kept';
+  if(vs)drawV();
 }
 // ✕ in the kept list
 function unkeep(id){
@@ -674,6 +708,7 @@ function show(n,auto=false,track=0){
   if(view==='kept')ki=n;else i=n;
   shown=view==='kept'?kl(klist()[ki]):items[i];
   cur=-1;savePos();
+  if(vs&&items[i]?.vs!==vs)shut($('vpop')); // moved on to another row
   const l=shown,r=l.release,words=l.src?l.note:l.comments;
   $('meta').innerHTML=`<img id="art" alt=""${r.thumbnail?` src="${esc(r.thumbnail)}"`:''}><div>
     <div class="dim sub">${view==='kept'?`${trash?'Removed':'Kept'} ${ki+1} / ${klist().length}`:`Record ${i+1} / ${items.length}${page<pages||queue.length?'+':''}`} · <span id="kst" title="Keep / unkeep (S)">${isKept(l)?'★ Kept':'☆ Not kept'}</span></div>
@@ -852,22 +887,26 @@ window.addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement?.ta
 const slim=l=>({id:l.id,uri:l.uri,condition:l.condition,sleeve_condition:l.sleeve_condition,comments:l.comments,price:l.price&&{value:l.price.value,currency:l.price.currency},
   master:l.master,own:l.own,note:l.note,src:l.src,med:l.med,
   release:{id:l.release.id,description:l.release.description,artist:l.release.artist,title:l.release.title,format:l.release.format,thumbnail:l.release.thumbnail,year:l.release.year,catalog_number:l.release.catalog_number,genres:l.release.genres,styles:l.release.styles}});
+// a row with several releases is saved with all of them, and reopens with the same one picked
+const pack=l=>({...slim(l),vs:l.vs?.map(slim)});
+const unpack=l=>{const vs=l.vs;if(!vs)return l;for(const v of vs)v.vs=vs;return vs.find(v=>v.id===l.id)};
+{const a={id:'r1',release:{}},b={id:'r2',release:{}};a.vs=b.vs=[a,b];const u=unpack(JSON.parse(JSON.stringify(pack(b))));console.assert(u.id==='r2'&&u.vs[1]===u&&u.vs[0].vs===u.vs&&!unpack(pack({id:'r3',release:{}})).vs,'pack')}
 let listT;
 const saveListSoon=()=>{clearTimeout(listT);listT=setTimeout(saveList,1500)};
 function saveList(){
   if(!src||!items.length)return;
   try{
     if(items.length+queue.length>4000)throw 0; // shortcut: very long lists aren't saved (browser storage is ~5 MB); they reload the normal way
-    localStorage.setItem('list',JSON.stringify({k:digKey(),at:Date.now(),page,pages,total,seen,items:items.map(slim),queue:queue.map(slim)}));
+    localStorage.setItem('list',JSON.stringify({k:digKey(),at:Date.now(),page,pages,total,seen,g:1,items:items.map(pack),queue:queue.map(slim)}));
   }catch{try{localStorage.removeItem('list')}catch{}}
 }
 addEventListener('pagehide',()=>{saveList();putScene()});
 // rebuild the list from the saved copy and land on your record at once; then check with Discogs in the background
 function restore(sv){
-  items=sv.items;queue=sv.queue||[];page=sv.page;pages=sv.pages;total=sv.total;seen=sv.seen||0;
-  for(const l of [...items,...queue])seenIds.add(l.id);
+  items=sv.items.map(unpack);queue=sv.queue||[];page=sv.page;pages=sv.pages;total=sv.total;seen=sv.seen||0;
+  for(const l of [...items.flatMap(l=>l.vs||l),...queue])seenIds.add(l.id);
   renderList();
-  const r=resume,k=items.findIndex(l=>l.id===r.id);
+  const r=resume,k=recAt(r.id);
   show(k>=0?k:Math.min(r.i,items.length-1),false,k>=0?r.t:0);
   status();msg(`Back where you left off · ${items.length} records · checking what has sold…`);
   refresh(run);
@@ -923,18 +962,24 @@ function dig(from){
   f={sort:$('sort').value,genre:[...gsel],min:$('min').value,max:$('max').value,vinyl:$('vinyl').checked,hasvinyl:$('hasvinyl').checked};
   save('seller',$('seller').value);save('tok',$('tok').value.trim());save('prefs',{...prefs,...f});save('sort:'+src.t,f.sort);
   useScene(src);Object.assign(sc,{f,at:Date.now()});putScene();
-  run++;items=[];queue=[];seenIds.clear();i=-1;view='rec';shown=null;page=0;pages=1;total=0;seen=0;loading=pumping=false;vids=[];
+  shut($('vpop'));run++;items=[];queue=[];seenIds.clear();i=-1;view='rec';shown=null;page=0;pages=1;total=0;seen=0;loading=pumping=false;vids=[];
   $('list').innerHTML='';$('vids').innerHTML='';$('meta').innerHTML='<p class="dim">Loading…</p>';stop();note('');count();
   resume=from?.k===digKey()?from:null;
   const sv=resume&&load('list',null);
-  if(sv?.k===digKey()&&sv.items?.length)return restore(sv);
+  if(sv?.k===digKey()&&sv.items?.length&&(sv.g||src.t!=='label'))return restore(sv);
   if(resume)$('meta').innerHTML=`<p class="dim">Returning to record ${resume.i+1}, where you left off…</p>`;
   msg(`Loading ${LABEL[src.t].toLowerCase()} ${src.name}…`);more();
 }
 $('go').onclick=()=>dig();
 // changing a filter or the sort reloads from the start; filters never touch the kept list
 for(const k of ['sort','min','max','vinyl','hasvinyl'])$(k).addEventListener('change',e=>{e.target.blur();if(src)$('go').click()});
-$('list').onclick=e=>{const r=e.target.closest('[data-k]');if(!r)return;if(remote())return rtCmd({a:'rec',id:items[+r.dataset.k].id});view='rec';show(+r.dataset.k)};
+$('list').onclick=e=>{
+  const r=e.target.closest('[data-k]');if(!r)return;
+  const k=+r.dataset.k,l=items[k],open=l.vs&&vs!==l.vs;
+  // a row with several releases that's already on screen only opens or closes its box, so the music goes on
+  if(!l.vs||view!=='rec'||String(shown?.id)!==String(l.id)){if(remote())rtCmd({a:'rec',id:l.id});else{view='rec';show(k)}}
+  shut($('vpop'));if(open)openV(k);
+};
 $('vids').onclick=e=>{const r=e.target.closest('[data-k]');if(r)remote()?rtCmd({a:'trk',k:+r.dataset.k}):play(+r.dataset.k)};
 $('fbtn').onclick=()=>$('fbtn').setAttribute('aria-expanded',document.body.classList.toggle('fo'));
 $('count').onclick=()=>document.body.classList.remove('kt'); // the Records / Kept tabs (phone layout)
@@ -992,6 +1037,32 @@ function popup(btn,box,onOpen,onClose){
 }
 function shut(box){for(const p of pops)if(!p.box.hidden&&(!box||p.box===box)){p.box.hidden=true;p.btn.setAttribute('aria-expanded','false');p.onClose?.()}}
 document.addEventListener('pointerdown',e=>{for(const p of pops)if(!p.box.hidden&&!p.box.contains(e.target)&&!p.btn.contains(e.target))shut(p.box)});
+
+// the releases of one row, in a box attached to it: picking one plays it, and the row becomes that release
+const vp={btn:null,box:$('vpop'),onClose:()=>vs=null};pops.push(vp);
+function openV(k){vs=items[k].vs;vp.btn=$('list').children[k];vp.btn.setAttribute('aria-expanded','true');vp.box.hidden=false;drawV()}
+function drawV(){
+  const p=items.find(l=>l.vs===vs);
+  vp.box.innerHTML=vs.map(v=>{const r=v.release,t=[r.format,r.year,r.catalog_number].filter(Boolean).join(' · ')||title(v);return `<div class="row${v===p?' on':''}" data-id="${esc(v.id)}" title="${esc(t)}"><span class="t nc">${isKept(v)?'* ':''}${esc(t)}</span></div>`}).join('');
+  placeV();
+}
+// under its row, or above it when there's more room there; follows the row while the list scrolls, closes once it's out of sight
+function placeV(){
+  if(!vs)return;
+  const b=vp.box,r=$('list').children[items.findIndex(l=>l.vs===vs)]?.getBoundingClientRect(),w=$('list').getBoundingClientRect();
+  if(!r||r.bottom<=w.top||r.top>=w.bottom)return shut(b);
+  b.style.maxHeight='';
+  const under=innerHeight-r.bottom-4,over=r.top-4,up=b.offsetHeight>under&&over>under;
+  Object.assign(b.style,{left:r.left+'px',width:r.width+'px',maxHeight:Math.min(up?over:under,innerHeight*.6)+'px'});
+  b.style.top=(up?r.top-b.offsetHeight:r.bottom)+'px';
+}
+$('list').addEventListener('scroll',placeV);
+$('vpop').onclick=e=>{
+  const id=e.target.closest('[data-id]')?.dataset.id;if(!id)return;
+  shut();if(view==='rec'&&String(shown?.id)===id)return;
+  if(remote())return rtCmd({a:'rec',id});
+  view='rec';show(recAt(id));
+};
 
 // earlier lists: picking one brings back its kept list, filters and place; ✕ forgets it
 function renderHist(){
@@ -1265,14 +1336,14 @@ function nav(s){
   if(!!s.trash!==trash){trash=!!s.trash;renderKept()}
   const v=s.view==='kept'?'kept':'rec';
   if(view===v&&shown&&String(shown.id)===String(s.id)){if(s.cur!==cur&&s.cur>=0&&s.cur<vids.length)play(s.cur);return}
-  const n=(v==='kept'?klist():items).findIndex(x=>String(x.id)===String(s.id));
+  const n=v==='kept'?klist().findIndex(x=>String(x.id)===String(s.id)):recAt(s.id);
   if(n>=0){view=v;return show(n,false,s.cur|0)}
   if(v==='rec'&&src){resume={k:digKey(),id:s.id,i:s.i|0,t:s.cur|0};pump()} // not loaded here yet: keep loading until it is
 }
 // what another device asked the playing one to do
 function doCmd(d){
   const a=d.a,byId=(ls,id)=>ls.findIndex(x=>String(x.id)===String(id));
-  if(a==='rec'){const k=byId(items,d.id);if(k>=0){view='rec';show(k)}}
+  if(a==='rec'){const k=recAt(d.id);if(k>=0){view='rec';show(k)}}
   else if(a==='trk')play(d.k|0);
   else if(a==='kid'){if(!!d.trash!==trash){if(ghost)bury();trash=!!d.trash;renderKept()}const n=byId(klist(),d.id);if(n>=0){view='kept';show(n)}}
   else if(a==='unkeep')unkeep(d.id);
